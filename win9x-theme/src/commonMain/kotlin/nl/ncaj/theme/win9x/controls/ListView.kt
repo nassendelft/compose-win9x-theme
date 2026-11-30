@@ -57,7 +57,7 @@ fun LargeIconListItem(
                     interactionSource = interactionSource,
                     indication = null
                 ) { onclick() }
-                .focusDashIndication(interactionSource)
+                .focusDashIndication(interactionSource, onSelection = isFocused)
                 .padding(horizontal = 1.dp, vertical = 2.dp)
                 .selectionBackground(isFocused)
         )
@@ -97,7 +97,7 @@ fun SmallIconListItem(
                 text = label,
                 style = textStyle,
                 modifier = Modifier
-                    .focusDashIndication(interactionSource)
+                    .focusDashIndication(interactionSource, onSelection = isFocused)
                     .padding(horizontal = 1.dp, vertical = 2.dp)
                     .selectionBackground(isFocused)
             )

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.FocusDashIndication
 import nl.ncaj.theme.win9x.Win9xBorder
+import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.buttonNormalBorderSpec
 import nl.ncaj.theme.win9x.buttonPressedBorderSpec
@@ -37,11 +38,11 @@ fun Button(
 
     Box(
         modifier = modifier
-            .defaultMinSize(75.dp, 23.dp)
+            .defaultMinSize(Win9xMetrics.buttonMinWidth, Win9xMetrics.buttonMinHeight)
             .background(background)
             .clickable(
                 interactionSource = interactionSource,
-                indication = FocusDashIndication(3.dp),
+                indication = FocusDashIndication(Win9xMetrics.focusButtonInset),
                 enabled = enabled,
                 onClick = onClick,
             )

@@ -272,7 +272,7 @@ fun DetailsViewListItem(
             minLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .focusDashIndication(interactionSource)
+                .focusDashIndication(interactionSource, onSelection = isFocused)
                 .selectionBackground(isFocused)
                 .padding(horizontal = 1.dp, vertical = 2.dp)
         )

@@ -15,11 +15,14 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.node.*
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 
 // Draws a selection color box underneath the content
@@ -48,7 +51,7 @@ private class FocusSelectionIndicationNode(
     private val colorScheme get() = currentValueOf(LocalColorScheme)
 
     override fun ContentDrawScope.draw() {
-        if (isFocused) drawRect(if(color == Color.Unspecified) colorScheme.selection else color, size = size)
+        if (isFocused) drawRect(if (color == Color.Unspecified) colorScheme.selection else color, size = size)
         drawContent()
     }
 
@@ -65,11 +68,32 @@ fun Modifier.focusSelectionIndication(
     color: Color = Color.Unspecified,
 ) = this then indication(interactionSource, FocusSelectionIndication(color))
 
+internal fun resolveFocusDashColor(
+    color: Color,
+    onSelection: Boolean,
+    colorScheme: ColorScheme,
+): Color {
+    if (color != Color.Unspecified) return color
+    if (!onSelection) return colorScheme.windowFrame
+    val inverted = Color(
+        red = 1f - colorScheme.selection.red,
+        green = 1f - colorScheme.selection.green,
+        blue = 1f - colorScheme.selection.blue,
+        alpha = 1f,
+    )
+    val contrast = abs(inverted.luminance() - colorScheme.selection.luminance())
+    return if (contrast >= 0.25f) inverted else colorScheme.highlightText
+}
+
 // draws a dotted line border *over* the content
-class FocusDashIndication internal constructor(private val padding: Dp) : IndicationNodeFactory {
+class FocusDashIndication internal constructor(
+    private val padding: Dp,
+    private val onSelection: Boolean = false,
+    private val color: Color = Color.Unspecified,
+) : IndicationNodeFactory {
 
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        DashIndicationNode(interactionSource, padding)
+        DashIndicationNode(interactionSource, padding, onSelection, color)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -77,22 +101,35 @@ class FocusDashIndication internal constructor(private val padding: Dp) : Indica
 
         other as FocusDashIndication
 
-        return padding == other.padding
+        if (padding != other.padding) return false
+        if (onSelection != other.onSelection) return false
+        if (color != other.color) return false
+
+        return true
     }
 
-    override fun hashCode(): Int = padding.hashCode()
+    override fun hashCode(): Int {
+        var result = padding.hashCode()
+        result = 31 * result + onSelection.hashCode()
+        result = 31 * result + color.hashCode()
+        return result
+    }
 }
 
 private class DashIndicationNode(
     private val interactionSource: InteractionSource,
-    private val padding: Dp
-) : Modifier.Node(), DrawModifierNode {
+    private val padding: Dp,
+    private val onSelection: Boolean,
+    private val color: Color,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private var isFocused = false
+
+    private val colorScheme get() = currentValueOf(LocalColorScheme)
 
     override fun onAttach() {
         coroutineScope.launch {
             interactionSource.interactions
-                .filter { it is FocusInteraction }
+                .filterIsInstance<FocusInteraction>()
                 .collectLatest { interaction ->
                     isFocused = interaction is FocusInteraction.Focus
                     invalidateDraw()
@@ -102,14 +139,21 @@ private class DashIndicationNode(
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (isFocused) drawDashFocus(padding)
+        if (isFocused) {
+            drawDashFocus(
+                padding = padding,
+                color = resolveFocusDashColor(color, onSelection, colorScheme),
+            )
+        }
     }
 }
 
 fun Modifier.focusDashIndication(
     interactionSource: InteractionSource,
     padding: Dp = Dp.Unspecified,
-) = this.indication(interactionSource, FocusDashIndication(padding))
+    onSelection: Boolean = false,
+    color: Color = Color.Unspecified,
+) = this.indication(interactionSource, FocusDashIndication(padding, onSelection, color))
 
 class PressColorIndication internal constructor(
     private val pressColor: Color,
@@ -177,17 +221,20 @@ fun Modifier.pressColorIndication(
 internal fun DrawScope.drawDashFocus(
     padding: Dp = Dp.Unspecified,
     stroke: Dp = Dp.Unspecified,
+    color: Color = Color.Black,
 ) {
-    val size = if (padding == Dp.Unspecified) size
-    else Size(size.width - (padding.toPx() * 2), size.height - (padding.toPx() * 2))
-    val offset = if (padding == Dp.Unspecified) Offset.Zero
-    else Offset(padding.toPx(), padding.toPx())
+    val strokeWidth = if (stroke == Dp.Unspecified) 1f else stroke.toPx()
+    val halfStroke = strokeWidth / 2f
+    val inset = (if (padding == Dp.Unspecified) 0f else padding.toPx()) + halfStroke
+    val rectWidth = (size.width - (inset * 2f)).coerceAtLeast(0f)
+    val rectHeight = (size.height - (inset * 2f)).coerceAtLeast(0f)
+    if (rectWidth <= 0f || rectHeight <= 0f) return
     drawRect(
-        color = Color.Black,
-        size = size,
-        topLeft = offset,
+        color = color,
+        size = Size(rectWidth, rectHeight),
+        topLeft = Offset(inset, inset),
         style = Stroke(
-            width = if (stroke == Dp.Unspecified) 1f else stroke.toPx(),
+            width = strokeWidth,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 2f), 0f)
         )
     )

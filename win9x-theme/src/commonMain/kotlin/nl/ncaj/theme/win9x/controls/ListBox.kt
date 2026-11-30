@@ -147,7 +147,10 @@ class ListBoxItemScope internal constructor(
                 indication = null,
                 interactionSource = mutableInteractionSource,
             )
-            .focusDashIndication(mutableInteractionSource)
+            .focusDashIndication(
+                interactionSource = mutableInteractionSource,
+                onSelection = state.selectedIndex == index,
+            )
             .selectionBackground(state.selectedIndex == index)
     }
 }

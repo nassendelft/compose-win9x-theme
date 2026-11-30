@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.buttonNormalBorder
 import nl.ncaj.theme.win9x.buttonPressedBorder
@@ -31,7 +32,7 @@ fun OptionSetButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(75.dp, 23.dp)
+            .defaultMinSize(Win9xMetrics.buttonMinWidth, Win9xMetrics.buttonMinHeight)
             .then(
                 if (set) {
                     Modifier.checkeredBackground(
@@ -50,7 +51,7 @@ fun OptionSetButton(
                 enabled = enabled,
                 onClick = { onSetChanged(!set) },
             )
-            .focusDashIndication(interactionSource, padding = 3.dp)
+            .focusDashIndication(interactionSource, padding = Win9xMetrics.focusButtonInset)
             .padding(defaultPadding)
             .then(if ((enabled && isPressed) || set) Modifier.offset(1.dp, 1.dp) else Modifier),
         contentAlignment = Alignment.Center,

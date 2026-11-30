@@ -91,7 +91,7 @@ fun TreeViewItem(
             selected = isFocused,
             modifier = Modifier
                 .focusSelectionIndication(interactionSource)
-                .focusDashIndication(interactionSource)
+                .focusDashIndication(interactionSource, onSelection = isFocused)
                 .selectionBackground(isFocused)
                 .padding(horizontal = 1.dp, vertical = 2.dp)
         )

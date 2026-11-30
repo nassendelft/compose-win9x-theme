@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.focusDashIndication
 import nl.ncaj.theme.win9x.vector.Backgrounds
@@ -74,7 +75,9 @@ fun OptionButton(
         }
         Spacer(modifier = Modifier.width(6.dp))
         Box(
-            modifier = Modifier.focusDashIndication(interactionSource),
+            modifier = Modifier
+                .focusDashIndication(interactionSource)
+                .padding(Win9xMetrics.focusLabelClearance),
             content = label
         )
     }
