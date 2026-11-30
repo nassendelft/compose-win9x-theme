@@ -213,16 +213,21 @@ private fun MenuButtonExample() {
 
 @Composable
 private fun OptionButtonExample() {
-    var checked by remember { mutableStateOf(true) }
-    Column {
-        OptionButton(checked = checked, onCheckChange = { checked = it }) {
-            Text("Default")
-        }
-        OptionButton(checked = false, onCheckChange = {}, enabled = false) {
-            Text("Disabled", enabled = false)
-        }
-        OptionButton(checked = true, onCheckChange = {}, enabled = false) {
-            Text("Disabled checked", enabled = false)
+    var selectedOption by remember { mutableIntStateOf(0) }
+    OptionButtonGroup {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            OptionButton(selected = selectedOption == 0, onClick = { selectedOption = 0 }) {
+                Text("Option 1")
+            }
+            OptionButton(selected = selectedOption == 1, onClick = { selectedOption = 1 }) {
+                Text("Option 2")
+            }
+            OptionButton(selected = false, onClick = {}, enabled = false) {
+                Text("Disabled")
+            }
+            OptionButton(selected = true, onClick = {}, enabled = false) {
+                Text("Disabled selected")
+            }
         }
     }
 }
@@ -230,15 +235,23 @@ private fun OptionButtonExample() {
 @Composable
 private fun CheckboxExample() {
     var checked by remember { mutableStateOf(true) }
-    Column {
+    var mixedState by remember { mutableStateOf(CheckboxState.Mixed) }
+    var flatChecked by remember { mutableStateOf(true) }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Checkbox(checked = checked, onCheckChange = { checked = it }) {
             Text("Default")
         }
+        Checkbox(state = mixedState, onClick = { mixedState = mixedState.nextState() }) {
+            Text("Mixed (${mixedState.name})")
+        }
+        Checkbox(checked = flatChecked, onCheckChange = { flatChecked = it }, flat = true) {
+            Text("Flat")
+        }
         Checkbox(checked = false, onCheckChange = {}, enabled = false) {
-            Text("Disabled", enabled = false)
+            Text("Disabled")
         }
         Checkbox(checked = true, onCheckChange = {}, enabled = false) {
-            Text("Disabled checked", enabled = false)
+            Text("Disabled checked")
         }
     }
 }
@@ -640,18 +653,19 @@ private fun ListViewExample() {
                 }
             }
         }
-        FlowRow(
-            modifier = Modifier.padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            ListViewState.entries.forEachIndexed { index, viewState ->
-                OptionButton(
-                    checked = viewState == selectedViewState,
-                    onCheckChange = { selectedViewState = viewState },
-                    label = { Text(viewState.name) },
-                    modifier = if (index == ListViewState.entries.size - 1) Modifier
-                    else Modifier.padding(end = 4.dp)
-                )
+        OptionButtonGroup(modifier = Modifier.padding(top = 4.dp)) {
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ListViewState.entries.forEachIndexed { index, viewState ->
+                    OptionButton(
+                        selected = viewState == selectedViewState,
+                        onClick = { selectedViewState = viewState },
+                        label = { Text(viewState.name) },
+                        modifier = if (index == ListViewState.entries.size - 1) Modifier
+                        else Modifier.padding(end = 4.dp)
+                    )
+                }
             }
         }
     }

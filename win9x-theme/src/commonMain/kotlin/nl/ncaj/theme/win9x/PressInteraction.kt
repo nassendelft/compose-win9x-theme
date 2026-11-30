@@ -22,12 +22,15 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal fun isPositionInBounds(
     position: Offset,
@@ -38,11 +41,12 @@ internal fun isPositionInBounds(
     position.y <= size.height.toFloat()
 
 /**
- * Windows 95 press/release interaction modifier (HIG Ch. 4, Ch. 7):
+ * Windows 9x press/release interaction modifier:
  * - Pressing Mouse Button 1 requests focus and enters the pressed state.
  * - Dragging outside the control's bounds reverts the pressed appearance without cancelling the gesture.
  * - Dragging back inside restores the pressed appearance.
- * - Releasing inside invokes [onClick]; releasing outside cancels without activating.
+ * - Releasing inside invokes [onClick] (and [onDoubleClick] when a second release occurs within
+ *   the platform double-tap timeout); releasing outside cancels without activating.
  * - Supports keyboard activation via `Space` (and optionally `Enter`) on `KeyDown`.
  */
 fun Modifier.win9xClickable(
@@ -53,10 +57,13 @@ fun Modifier.win9xClickable(
     focusRequester: FocusRequester? = null,
     activateOnEnter: Boolean = true,
     onPressStart: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnPressStart by rememberUpdatedState(onPressStart)
+    val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
+    val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
     val focusModifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
 
@@ -87,8 +94,9 @@ fun Modifier.win9xClickable(
                 false
             }
         }
-        .pointerInput(enabled, interactionSource, focusRequester) {
+        .pointerInput(enabled, interactionSource, focusRequester, doubleTapTimeoutMillis) {
             if (!enabled) return@pointerInput
+            var lastClickMark: TimeMark? = null
             awaitPointerEventScope {
                 while (true) {
                     val downEvent = awaitPointerEvent(PointerEventPass.Main)
@@ -117,8 +125,20 @@ fun Modifier.win9xClickable(
                                     change.consume()
                                     activePress?.let { interactionSource.tryEmit(PressInteraction.Release(it)) }
                                     activePress = null
+                                    val now = TimeSource.Monotonic.markNow()
+                                    val previousMark = lastClickMark
+                                    val isDoubleClick = currentOnDoubleClick != null &&
+                                        previousMark != null &&
+                                        previousMark.elapsedNow().inWholeMilliseconds <= doubleTapTimeoutMillis
                                     currentOnClick()
+                                    if (isDoubleClick) {
+                                        lastClickMark = null
+                                        currentOnDoubleClick?.invoke()
+                                    } else {
+                                        lastClickMark = now
+                                    }
                                 } else {
+                                    lastClickMark = null
                                     activePress?.let { interactionSource.tryEmit(PressInteraction.Cancel(it)) }
                                     activePress = null
                                 }
