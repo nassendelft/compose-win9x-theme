@@ -198,7 +198,14 @@ object Win9xTheme {
         @Composable
         get() = LocalTypography.current
 
-    val borderWidthDp: Dp = 1.5.dp
+    val singleBorderWidthDp: Dp = 1.dp
+
+    val singleBorderWidthPx: Float
+        @Composable
+        @ReadOnlyComposable
+        get() = with(LocalDensity.current) { singleBorderWidthDp.toPx() }
+
+    val borderWidthDp: Dp = 2.dp
 
     val borderWidthPx: Float
         @Composable

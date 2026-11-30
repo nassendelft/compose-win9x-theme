@@ -26,7 +26,7 @@ fun ProgressIndicator(
             .defaultMinSize(100.dp, 20.dp)
             .background(Win9xTheme.colorScheme.buttonFace)
             .progressIndicatorBorder()
-            .padding(Win9xTheme.borderWidthDp + 1.dp)
+            .padding(Win9xTheme.singleBorderWidthDp + 1.dp)
             .progressIndicator(progress, color)
     )
 }
@@ -35,7 +35,7 @@ internal fun Modifier.progressIndicatorBorder() = composed {
     win9xBorder(
         outerStartTop = Win9xTheme.colorScheme.buttonShadow,
         outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        borderWidth = Win9xTheme.borderWidthPx,
+        borderWidth = Win9xTheme.singleBorderWidthPx,
     )
 }
 

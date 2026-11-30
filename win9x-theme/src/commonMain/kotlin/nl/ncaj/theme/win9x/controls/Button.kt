@@ -2,11 +2,11 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.FocusDashIndication
 import nl.ncaj.theme.win9x.Win9xBorder
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.buttonNormalBorderSpec
+import nl.ncaj.theme.win9x.buttonPressedBorderSpec
+import nl.ncaj.theme.win9x.innerButtonNormalBorderSpec
+import nl.ncaj.theme.win9x.innerButtonPressedBorderSpec
 import nl.ncaj.theme.win9x.win9xBorder
 
 @Composable
@@ -52,6 +56,7 @@ fun Button(
     )
 }
 
+@Immutable
 class Win9xButtonBorders(
     val normal: Win9xBorder,
     val pressed: Win9xBorder
@@ -60,40 +65,28 @@ class Win9xButtonBorders(
         normal: Win9xBorder = this.normal,
         pressed: Win9xBorder = this.pressed
     ) = Win9xButtonBorders(normal, pressed)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Win9xButtonBorders) return false
+        return normal == other.normal && pressed == other.pressed
+    }
+
+    override fun hashCode(): Int {
+        var result = normal.hashCode()
+        result = 31 * result + pressed.hashCode()
+        return result
+    }
 }
 
 @Composable
 internal fun defaultButtonBorders() = Win9xButtonBorders(
-    normal = Win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonHighlight,
-        innerStartTop = Win9xTheme.colorScheme.buttonFace,
-        outerEndBottom = Win9xTheme.colorScheme.buttonShadow,
-        innerEndBottom = Win9xTheme.colorScheme.windowFrame,
-        borderWidth = Win9xTheme.borderWidthPx
-    ),
-    pressed = Win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonShadow,
-        innerStartTop = Win9xTheme.colorScheme.windowFrame,
-        outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        innerEndBottom = Win9xTheme.colorScheme.buttonFace,
-        borderWidth = Win9xTheme.borderWidthPx
-    )
+    normal = buttonNormalBorderSpec(Win9xTheme.colorScheme, Win9xTheme.borderWidthPx),
+    pressed = buttonPressedBorderSpec(Win9xTheme.colorScheme, Win9xTheme.borderWidthPx),
 )
 
 @Composable
 internal fun innerButtonBorders() = Win9xButtonBorders(
-    normal = Win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonFace,
-        innerStartTop = Win9xTheme.colorScheme.buttonHighlight,
-        outerEndBottom = Win9xTheme.colorScheme.windowFrame,
-        innerEndBottom = Win9xTheme.colorScheme.buttonShadow,
-        borderWidth = Win9xTheme.borderWidthPx
-    ),
-    pressed = Win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.windowFrame,
-        innerStartTop = Win9xTheme.colorScheme.buttonShadow,
-        outerEndBottom = Win9xTheme.colorScheme.buttonFace,
-        innerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        borderWidth = Win9xTheme.borderWidthPx
-    )
+    normal = innerButtonNormalBorderSpec(Win9xTheme.colorScheme, Win9xTheme.borderWidthPx),
+    pressed = innerButtonPressedBorderSpec(Win9xTheme.colorScheme, Win9xTheme.singleBorderWidthPx),
 )

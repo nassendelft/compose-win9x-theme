@@ -2,12 +2,14 @@ package nl.ncaj.theme.win9x
 
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
@@ -32,43 +34,135 @@ fun Modifier.windowBorder() = composed {
 }
 
 fun Modifier.sunkenBorder(size: Dp = Dp.Unspecified) = composed {
+    val resolvedSize = if (size == Dp.Unspecified) Win9xTheme.borderWidthDp else size
     win9xBorder(
         outerStartTop = Win9xTheme.colorScheme.buttonShadow,
         innerStartTop = Win9xTheme.colorScheme.windowFrame,
         outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
         innerEndBottom = Win9xTheme.colorScheme.buttonFace,
-        borderWidth = with(LocalDensity.current) {
-            (if(size == Dp.Unspecified) Win9xTheme.borderWidthDp else size).toPx()
-        }
+        borderWidth = with(LocalDensity.current) { resolvedSize.toPx() },
     )
-    .padding(if(size == Dp.Unspecified) Win9xTheme.borderWidthDp else size)
+        .padding(resolvedSize)
 }
 
-internal fun Modifier.buttonNormalBorder() = composed {
+fun Modifier.readOnlyBorder(size: Dp = Dp.Unspecified) = composed {
+    val resolvedSize = if (size == Dp.Unspecified) Win9xTheme.borderWidthDp else size
     win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonHighlight,
-        innerStartTop = Win9xTheme.colorScheme.buttonFace,
-        outerEndBottom = Win9xTheme.colorScheme.buttonShadow,
-        innerEndBottom = Win9xTheme.colorScheme.windowFrame,
-        borderWidth = Win9xTheme.borderWidthPx
+        win9xBorder = buttonPressedBorderSpec(
+            colorScheme = Win9xTheme.colorScheme,
+            borderWidth = with(LocalDensity.current) { resolvedSize.toPx() },
+        )
     )
+        .padding(resolvedSize)
+}
+
+fun Modifier.defaultButtonBorder(pressed: Boolean = false) = composed {
+    val colorScheme = Win9xTheme.colorScheme
+    val singleBorderWidthPx = Win9xTheme.singleBorderWidthPx
+    val borderWidthPx = Win9xTheme.borderWidthPx
+    this.drawWithCache {
+        onDrawBehind {
+            if (pressed) {
+                drawWin9xBorder(
+                    outerStartTop = colorScheme.windowFrame,
+                    innerStartTop = colorScheme.buttonShadow,
+                    outerEndBottom = colorScheme.windowFrame,
+                    innerEndBottom = colorScheme.buttonShadow,
+                    borderWidth = borderWidthPx,
+                )
+            } else {
+                drawWin9xBorder(
+                    outerStartTop = colorScheme.windowFrame,
+                    innerStartTop = null,
+                    outerEndBottom = colorScheme.windowFrame,
+                    innerEndBottom = null,
+                    borderWidth = singleBorderWidthPx,
+                )
+                inset(singleBorderWidthPx) {
+                    drawWin9xBorder(
+                        outerStartTop = colorScheme.buttonHighlight,
+                        innerStartTop = colorScheme.buttonFace,
+                        outerEndBottom = colorScheme.windowFrame,
+                        innerEndBottom = colorScheme.buttonShadow,
+                        borderWidth = borderWidthPx,
+                    )
+                }
+            }
+        }
+    }
+}
+
+fun Modifier.flatControlBorder() = composed {
+    win9xBorder(
+        outerStartTop = Win9xTheme.colorScheme.windowFrame,
+        outerEndBottom = Win9xTheme.colorScheme.windowFrame,
+        borderWidth = Win9xTheme.singleBorderWidthPx,
+    )
+}
+
+fun Modifier.popupBorder() = composed {
+    win9xBorder(
+        outerStartTop = Win9xTheme.colorScheme.windowFrame,
+        outerEndBottom = Win9xTheme.colorScheme.windowFrame,
+        borderWidth = Win9xTheme.singleBorderWidthPx,
+    )
+}
+
+internal fun buttonNormalBorderSpec(
+    colorScheme: ColorScheme,
+    borderWidth: Float,
+) = Win9xBorder(
+    outerStartTop = colorScheme.buttonHighlight,
+    innerStartTop = colorScheme.buttonFace,
+    innerEndBottom = colorScheme.buttonShadow,
+    outerEndBottom = colorScheme.windowFrame,
+    borderWidth = borderWidth,
+)
+
+internal fun buttonPressedBorderSpec(
+    colorScheme: ColorScheme,
+    borderWidth: Float,
+) = Win9xBorder(
+    outerStartTop = colorScheme.windowFrame,
+    innerStartTop = colorScheme.buttonShadow,
+    innerEndBottom = colorScheme.buttonFace,
+    outerEndBottom = colorScheme.buttonHighlight,
+    borderWidth = borderWidth,
+)
+
+internal fun innerButtonNormalBorderSpec(
+    colorScheme: ColorScheme,
+    borderWidth: Float,
+) = Win9xBorder(
+    outerStartTop = colorScheme.buttonFace,
+    innerStartTop = colorScheme.buttonHighlight,
+    innerEndBottom = colorScheme.buttonShadow,
+    outerEndBottom = colorScheme.windowFrame,
+    borderWidth = borderWidth,
+)
+
+internal fun innerButtonPressedBorderSpec(
+    colorScheme: ColorScheme,
+    singleBorderWidth: Float,
+) = Win9xBorder(
+    outerStartTop = colorScheme.buttonShadow,
+    outerEndBottom = colorScheme.buttonShadow,
+    borderWidth = singleBorderWidth,
+)
+
+internal fun Modifier.buttonNormalBorder() = composed {
+    win9xBorder(buttonNormalBorderSpec(Win9xTheme.colorScheme, Win9xTheme.borderWidthPx))
 }
 
 internal fun Modifier.buttonPressedBorder() = composed {
-    win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonShadow,
-        innerStartTop = Win9xTheme.colorScheme.windowFrame,
-        outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        innerEndBottom = Win9xTheme.colorScheme.buttonFace,
-        borderWidth = Win9xTheme.borderWidthPx
-    )
+    win9xBorder(buttonPressedBorderSpec(Win9xTheme.colorScheme, Win9xTheme.borderWidthPx))
 }
 
 fun Modifier.statusBarBorder() = composed {
     win9xBorder(
         outerStartTop = Win9xTheme.colorScheme.buttonShadow,
         outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        borderWidth = Win9xTheme.borderWidthPx
+        borderWidth = Win9xTheme.singleBorderWidthPx,
     )
 }
 
@@ -94,6 +188,15 @@ internal fun Modifier.win9xBorder(
     }
 }
 
+internal fun resolveBorderStrokeWidth(
+    borderWidth: Float,
+    innerStartTop: Color?,
+    innerEndBottom: Color?,
+): Float {
+    val hasInner = innerStartTop != null || innerEndBottom != null
+    return if (hasInner) borderWidth / 2f else borderWidth
+}
+
 internal fun DrawScope.drawWin9xBorder(
     outerStartTop: Color,
     innerStartTop: Color?,
@@ -101,8 +204,8 @@ internal fun DrawScope.drawWin9xBorder(
     innerEndBottom: Color?,
     borderWidth: Float,
 ) {
-    val strokeWidth = borderWidth / 2
-    val halfStrokeWidth = strokeWidth / 2
+    val strokeWidth = resolveBorderStrokeWidth(borderWidth, innerStartTop, innerEndBottom)
+    val halfStrokeWidth = strokeWidth / 2f
     drawLine(
         color = outerStartTop,
         start = Offset(halfStrokeWidth, 0f),
@@ -160,6 +263,7 @@ internal fun DrawScope.drawWin9xBorder(
     }
 }
 
+@Immutable
 class Win9xBorder(
     val outerStartTop: Color,
     val outerEndBottom: Color,
@@ -174,4 +278,23 @@ class Win9xBorder(
         innerEndBottom: Color? = this.innerEndBottom,
         borderWidth: Float = this.borderWidth
     ) = Win9xBorder(outerStartTop, outerEndBottom, innerStartTop, innerEndBottom, borderWidth)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Win9xBorder) return false
+        return outerStartTop == other.outerStartTop &&
+            outerEndBottom == other.outerEndBottom &&
+            innerStartTop == other.innerStartTop &&
+            innerEndBottom == other.innerEndBottom &&
+            borderWidth == other.borderWidth
+    }
+
+    override fun hashCode(): Int {
+        var result = outerStartTop.hashCode()
+        result = 31 * result + outerEndBottom.hashCode()
+        result = 31 * result + (innerStartTop?.hashCode() ?: 0)
+        result = 31 * result + (innerEndBottom?.hashCode() ?: 0)
+        result = 31 * result + borderWidth.hashCode()
+        return result
+    }
 }
