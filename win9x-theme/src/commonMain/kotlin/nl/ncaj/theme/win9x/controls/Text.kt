@@ -4,7 +4,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextLayoutResult
@@ -13,6 +12,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9x_theme.generated.resources.Res
 import nl.ncaj.theme.win9x.win9x_theme.generated.resources.ms_sans_serif_bold
@@ -32,25 +33,30 @@ internal object TypographyTokens {
                 resource = Res.font.ms_sans_serif_bold,
                 weight = FontWeight.Bold,
                 style = FontStyle.Normal,
-            )
+            ),
         )
 
-    val defaultTextStyle @Composable get() = TextStyle(
-        color = Color(0xFF1A1A1A),
-        fontFamily = msSansSerifFamily
+    @Composable
+    fun defaultTextStyle(colorScheme: ColorScheme) = TextStyle(
+        color = colorScheme.buttonText,
+        fontFamily = msSansSerifFamily,
+        fontSize = 11.sp,
     )
 
-    val disabledTextStyle @Composable get() = defaultTextStyle.copy(
-        color = Color(0xFF6D6D6D),
-        shadow = Shadow(color = Color.White, offset = Offset(1f, 1f)),
+    @Composable
+    fun disabledTextStyle(colorScheme: ColorScheme) = defaultTextStyle(colorScheme).copy(
+        color = colorScheme.grayText,
+        shadow = Shadow(color = colorScheme.buttonHighlight, offset = Offset(1f, 1f)),
     )
 
-    val captionTextStyle @Composable get() = defaultTextStyle.copy(
-        color = Color(0xFFFFFFFF),
+    @Composable
+    fun captionTextStyle(colorScheme: ColorScheme) = defaultTextStyle(colorScheme).copy(
+        color = colorScheme.captionText,
     )
 
-    val focusedTextStyle @Composable get() = defaultTextStyle.copy(
-        color = Color(0xFFFFFFFF),
+    @Composable
+    fun focusedTextStyle(colorScheme: ColorScheme) = defaultTextStyle(colorScheme).copy(
+        color = colorScheme.highlightText,
     )
 }
 

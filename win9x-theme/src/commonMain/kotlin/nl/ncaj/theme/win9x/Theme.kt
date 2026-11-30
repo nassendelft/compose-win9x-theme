@@ -11,13 +11,23 @@ import nl.ncaj.theme.win9x.controls.TypographyTokens
 
 @Stable
 class ColorScheme(
-    windowFrame: Color = Color(0xFF0A0A0A),
-    buttonFace: Color = Color(0xFFB3B3B3),
+    windowFrame: Color = Color(0xFF000000),
+    buttonFace: Color = Color(0xFFC0C0C0),
     buttonHighlight: Color = Color(0xFFFFFFFF),
     buttonShadow: Color = Color(0xFF808080),
-    selection: Color = Color(0, 0, 123),
-    activeCaption: Color = Color(0, 0, 123),
+    selection: Color = Color(0xFF000080),
+    activeCaption: Color = Color(0xFF000080),
     captionText: Color = Color(0xFFFFFFFF),
+    buttonLight: Color = Color(0xFFDFDFDF),
+    window: Color = Color(0xFFFFFFFF),
+    windowText: Color = Color(0xFF000000),
+    buttonText: Color = Color(0xFF000000),
+    grayText: Color = Color(0xFF808080),
+    highlightText: Color = Color(0xFFFFFFFF),
+    inactiveCaption: Color = Color(0xFF808080),
+    inactiveCaptionText: Color = Color(0xFFC0C0C0),
+    infoBackground: Color = Color(0xFFFFFFE1),
+    infoText: Color = Color(0xFF000000),
 ) {
     var windowFrame by mutableStateOf(windowFrame, structuralEqualityPolicy())
         internal set
@@ -33,6 +43,26 @@ class ColorScheme(
         internal set
     var captionText by mutableStateOf(captionText, structuralEqualityPolicy())
         internal set
+    var buttonLight by mutableStateOf(buttonLight, structuralEqualityPolicy())
+        internal set
+    var window by mutableStateOf(window, structuralEqualityPolicy())
+        internal set
+    var windowText by mutableStateOf(windowText, structuralEqualityPolicy())
+        internal set
+    var buttonText by mutableStateOf(buttonText, structuralEqualityPolicy())
+        internal set
+    var grayText by mutableStateOf(grayText, structuralEqualityPolicy())
+        internal set
+    var highlightText by mutableStateOf(highlightText, structuralEqualityPolicy())
+        internal set
+    var inactiveCaption by mutableStateOf(inactiveCaption, structuralEqualityPolicy())
+        internal set
+    var inactiveCaptionText by mutableStateOf(inactiveCaptionText, structuralEqualityPolicy())
+        internal set
+    var infoBackground by mutableStateOf(infoBackground, structuralEqualityPolicy())
+        internal set
+    var infoText by mutableStateOf(infoText, structuralEqualityPolicy())
+        internal set
 
     fun copy(
         windowFrame: Color = this.windowFrame,
@@ -42,14 +72,34 @@ class ColorScheme(
         selection: Color = this.selection,
         activeCaption: Color = this.activeCaption,
         captionText: Color = this.captionText,
+        buttonLight: Color = this.buttonLight,
+        window: Color = this.window,
+        windowText: Color = this.windowText,
+        buttonText: Color = this.buttonText,
+        grayText: Color = this.grayText,
+        highlightText: Color = this.highlightText,
+        inactiveCaption: Color = this.inactiveCaption,
+        inactiveCaptionText: Color = this.inactiveCaptionText,
+        infoBackground: Color = this.infoBackground,
+        infoText: Color = this.infoText,
     ) = ColorScheme(
-        windowFrame,
-        buttonFace,
-        buttonHighlight,
-        buttonShadow,
-        selection,
-        activeCaption,
-        captionText,
+        windowFrame = windowFrame,
+        buttonFace = buttonFace,
+        buttonHighlight = buttonHighlight,
+        buttonShadow = buttonShadow,
+        selection = selection,
+        activeCaption = activeCaption,
+        captionText = captionText,
+        buttonLight = buttonLight,
+        window = window,
+        windowText = windowText,
+        buttonText = buttonText,
+        grayText = grayText,
+        highlightText = highlightText,
+        inactiveCaption = inactiveCaption,
+        inactiveCaptionText = inactiveCaptionText,
+        infoBackground = infoBackground,
+        infoText = infoText,
     )
 }
 
@@ -61,6 +111,16 @@ internal fun ColorScheme.updateColorSchemeFrom(other: ColorScheme) {
     selection = other.selection
     activeCaption = other.activeCaption
     captionText = other.captionText
+    buttonLight = other.buttonLight
+    window = other.window
+    windowText = other.windowText
+    buttonText = other.buttonText
+    grayText = other.grayText
+    highlightText = other.highlightText
+    inactiveCaption = other.inactiveCaption
+    inactiveCaptionText = other.inactiveCaptionText
+    infoBackground = other.infoBackground
+    infoText = other.infoText
 }
 
 @Stable
@@ -79,7 +139,8 @@ class Typography(
         default: TextStyle = this.default,
         disabled: TextStyle = this.disabled,
         caption: TextStyle = this.caption,
-    ) = Typography(default, disabled, caption)
+        focused: TextStyle = this.focused,
+    ) = Typography(default, disabled, caption, focused)
 }
 
 internal fun Typography.updateTextStyleFrom(other: Typography) {
@@ -92,7 +153,7 @@ internal fun Typography.updateTextStyleFrom(other: Typography) {
 @Composable
 fun Win9xTheme(
     colorScheme: ColorScheme = ColorScheme(),
-    typography: Typography = defaultTypography,
+    typography: Typography = defaultTypography(colorScheme),
     content: @Composable () -> Unit
 ) {
     val rememberedColorScheme = remember {
@@ -102,7 +163,7 @@ fun Win9xTheme(
     }.apply { updateColorSchemeFrom(colorScheme) }
 
     val rememberedTypography = remember {
-        // Explicitly creating a new object here so we don't mutate the initial [colorScheme]
+        // Explicitly creating a new object here so we don't mutate the initial [typography]
         // provided, and overwrite the values set in it.
         typography.copy()
     }.apply { updateTextStyleFrom(typography) }
@@ -115,15 +176,14 @@ fun Win9xTheme(
     )
 }
 
-internal val defaultTypography: Typography
-    @Composable
-    get() {
-        val default = TypographyTokens.defaultTextStyle
-        val disabled = TypographyTokens.disabledTextStyle
-        val caption = TypographyTokens.captionTextStyle
-        val focused = TypographyTokens.focusedTextStyle
-        return Typography(default, disabled, caption, focused )
-    }
+@Composable
+internal fun defaultTypography(colorScheme: ColorScheme): Typography {
+    val default = TypographyTokens.defaultTextStyle(colorScheme)
+    val disabled = TypographyTokens.disabledTextStyle(colorScheme)
+    val caption = TypographyTokens.captionTextStyle(colorScheme)
+    val focused = TypographyTokens.focusedTextStyle(colorScheme)
+    return Typography(default, disabled, caption, focused)
+}
 
 internal val LocalColorScheme = staticCompositionLocalOf { ColorScheme() }
 internal val LocalTypography = staticCompositionLocalOf { Typography() }
