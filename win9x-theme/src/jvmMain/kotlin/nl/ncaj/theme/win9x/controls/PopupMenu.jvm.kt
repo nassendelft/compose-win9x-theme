@@ -1,32 +1,186 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.awt.SwingDialog
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.round
+import nl.ncaj.theme.win9x.clampPopupPosition
+import java.awt.Dialog
+import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.KeyboardFocusManager
+import java.awt.Point
+import java.awt.Toolkit
+import java.awt.Window
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+import javax.swing.JDialog
+import javax.swing.RootPaneContainer
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 actual fun PopupMenu(
     offset: IntOffset,
     onDismissRequested: () -> Unit,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
-    Popup(
-        offset = offset,
-        onDismissRequest = onDismissRequested,
-        content = {
-            Menu(
-                modifier = Modifier.clickable { onDismissRequested() },
-                content = menu
-            )
+    val density = LocalDensity.current
+    val currentOnDismissRequested by rememberUpdatedState(onDismissRequested)
+    val providedWindow = LocalAwtWindow.current
+    val owner = remember(providedWindow) {
+        providedWindow
+            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
+            ?: Window.getWindows().firstOrNull { it.isShowing }
+    }
+
+    var anchorInWindow by remember { mutableStateOf<IntOffset?>(null) }
+    var measuredContentSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Measure anchor coordinates relative to the calling window without occupying layout space.
+    Layout(
+        content = {},
+        modifier = Modifier.onGloballyPositioned { coords ->
+            val parent = coords.parentCoordinates
+            anchorInWindow = (parent?.positionInWindow() ?: coords.positionInWindow()).round()
         },
-        properties = PopupProperties(
-            focusable = true,
-            usePlatformDefaultWidth = false
+    ) { _, _ ->
+        layout(0, 0) {}
+    }
+
+    val anchor = anchorInWindow ?: return
+    val ownerOrigin = owner?.takeIf { it.isShowing }?.let { win ->
+        if (win is RootPaneContainer) win.contentPane.locationOnScreen else win.locationOnScreen
+    } ?: Point(0, 0)
+
+    val screenAnchor = IntOffset(
+        x = ownerOrigin.x + ((anchor.x + offset.x) / density.density).roundToInt(),
+        y = ownerOrigin.y + ((anchor.y + offset.y) / density.density).roundToInt(),
+    )
+    val usableScreenBounds = resolveUsableScreenBounds(screenAnchor, owner)
+
+    val focusListener = remember {
+        object : WindowFocusListener {
+            override fun windowGainedFocus(e: WindowEvent?) = Unit
+            override fun windowLostFocus(e: WindowEvent?) {
+                currentOnDismissRequested()
+            }
+        }
+    }
+
+    SwingDialog(
+        visible = true,
+        onPreviewKeyEvent = { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                currentOnDismissRequested()
+                true
+            } else {
+                false
+            }
+        },
+        create = {
+            ComposeDialog(
+                owner = owner,
+                modalityType = Dialog.ModalityType.MODELESS,
+                graphicsConfiguration = owner?.graphicsConfiguration,
+            ).apply {
+                type = Window.Type.POPUP
+                isUndecorated = true
+                isTransparent = true
+                isResizable = false
+                isAlwaysOnTop = true
+                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
+                addWindowFocusListener(focusListener)
+            }
+        },
+        dispose = { dialog ->
+            dialog.removeWindowFocusListener(focusListener)
+            dialog.dispose()
+        },
+        update = { dialog ->
+            val popupSize = if (measuredContentSize != IntSize.Zero) {
+                IntSize(
+                    width = (measuredContentSize.width / density.density)
+                        .roundToInt()
+                        .coerceIn(1, usableScreenBounds.width.coerceAtLeast(1)),
+                    height = (measuredContentSize.height / density.density)
+                        .roundToInt()
+                        .coerceIn(1, usableScreenBounds.height.coerceAtLeast(1)),
+                )
+            } else {
+                if (!dialog.isDisplayable) {
+                    dialog.preferredSize = Dimension(usableScreenBounds.width, usableScreenBounds.height)
+                    dialog.pack()
+                    dialog.preferredSize = null
+                }
+                val preferred = dialog.preferredSize
+                IntSize(
+                    width = preferred.width.coerceIn(1, usableScreenBounds.width.coerceAtLeast(1)),
+                    height = preferred.height.coerceIn(1, usableScreenBounds.height.coerceAtLeast(1)),
+                )
+            }
+
+            val clampedPosition = clampPopupPosition(
+                anchor = screenAnchor,
+                popupSize = popupSize,
+                bounds = usableScreenBounds,
+            )
+
+            if (dialog.width != popupSize.width || dialog.height != popupSize.height) {
+                dialog.setSize(popupSize.width, popupSize.height)
+            }
+            if (dialog.x != clampedPosition.x || dialog.y != clampedPosition.y) {
+                dialog.setLocation(clampedPosition.x, clampedPosition.y)
+            }
+        },
+    ) {
+        Menu(
+            modifier = Modifier
+                .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                .onSizeChanged { measuredContentSize = it }
+                .clickable { currentOnDismissRequested() },
+            content = menu,
         )
+    }
+}
+
+private fun resolveUsableScreenBounds(
+    screenAnchor: IntOffset,
+    owner: Window?,
+): IntRect {
+    val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
+    val gc = ge.screenDevices
+        .map { it.defaultConfiguration }
+        .firstOrNull { it.bounds.contains(screenAnchor.x, screenAnchor.y) }
+        ?: owner?.graphicsConfiguration
+        ?: ge.defaultScreenDevice.defaultConfiguration
+    val bounds = gc.bounds
+    val insets = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+    return IntRect(
+        left = bounds.x + insets.left,
+        top = bounds.y + insets.top,
+        right = bounds.x + bounds.width - insets.right,
+        bottom = bounds.y + bounds.height - insets.bottom,
     )
 }

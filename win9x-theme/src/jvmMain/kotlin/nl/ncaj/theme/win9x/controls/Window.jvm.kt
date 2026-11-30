@@ -23,8 +23,11 @@ import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawDashFocus
 import nl.ncaj.theme.win9x.vector.*
 import java.awt.Cursor
+import java.awt.Window as AwtWindow
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+
+internal val LocalAwtWindow = staticCompositionLocalOf<AwtWindow?> { null }
 
 @Composable
 fun Window(
@@ -59,7 +62,8 @@ fun Window(
         undecorated = true,
         state = windowState
     ) {
-        Window(
+        CompositionLocalProvider(LocalAwtWindow provides window) {
+            Window(
             modifier = modifier.windowDragHandle(
                 enabled = resizable,
                 windowState = windowState,
@@ -132,6 +136,7 @@ fun Window(
                 }
             }
         )
+        }
     }
 
     if (updatingWindow) {
