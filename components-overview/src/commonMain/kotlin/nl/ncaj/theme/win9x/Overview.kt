@@ -86,30 +86,51 @@ private fun ExampleItem(
 
 @Composable
 private fun ButtonExample() {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(
             onClick = {},
+            isDefault = true,
         ) { Text("Default") }
 
-        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {},
+        ) { Text("Normal") }
 
         Button(
             onClick = {},
-            enabled = false
-        ) { Text("Disabled", enabled = false) }
+            enabled = false,
+        ) { Text("Disabled") }
     }
 }
 
 @Composable
 private fun OptionSetButtonExample() {
     var set by remember { mutableStateOf(false) }
-    Column {
-        OptionSetButton(set = set, { set = it }) {
+    var optionState by remember { mutableStateOf(OptionSetState.Mixed) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OptionSetButton(set = set, onSetChanged = { set = it }) {
             Text(if (set) "Set" else "Not set")
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        OptionSetButton(set = true, {}, enabled = false) {
-            Text("Set Disabled", enabled = false)
+        OptionSetButton(
+            state = optionState,
+            onClick = {
+                optionState = when (optionState) {
+                    OptionSetState.Mixed -> OptionSetState.On
+                    OptionSetState.On -> OptionSetState.Off
+                    OptionSetState.Off -> OptionSetState.Mixed
+                }
+            },
+        ) {
+            Text(
+                when (optionState) {
+                    OptionSetState.Mixed -> "Mixed"
+                    OptionSetState.On -> "On"
+                    OptionSetState.Off -> "Off"
+                }
+            )
+        }
+        OptionSetButton(set = true, onSetChanged = {}, enabled = false) {
+            Text("Set Disabled")
         }
     }
 }

@@ -1,7 +1,6 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -12,18 +11,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.FocusDashIndication
 import nl.ncaj.theme.win9x.LocalContentEnabled
+import nl.ncaj.theme.win9x.RegisterMnemonic
 import nl.ncaj.theme.win9x.Win9xBorder
 import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.buttonNormalBorderSpec
 import nl.ncaj.theme.win9x.buttonPressedBorderSpec
+import nl.ncaj.theme.win9x.defaultButtonBorder
 import nl.ncaj.theme.win9x.innerButtonNormalBorderSpec
 import nl.ncaj.theme.win9x.innerButtonPressedBorderSpec
 import nl.ncaj.theme.win9x.win9xBorder
+import nl.ncaj.theme.win9x.win9xClickable
 
 @Composable
 fun Button(
@@ -32,28 +36,43 @@ fun Button(
     borders: Win9xButtonBorders = defaultButtonBorders(),
     background: Color = Win9xTheme.colorScheme.buttonFace,
     enabled: Boolean = true,
+    isDefault: Boolean = false,
+    mnemonic: Char? = null,
     defaultPadding: PaddingValues = PaddingValues(4.dp),
     interactionSource: MutableInteractionSource = remember(enabled) { MutableInteractionSource() },
     content: @Composable () -> Unit
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val focusRequester = remember { FocusRequester() }
+    val activePressed = enabled && isPressed
+
+    RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
+        focusRequester.requestFocus()
+        onClick()
+    }
 
     Box(
         modifier = modifier
             .defaultMinSize(Win9xMetrics.buttonMinWidth, Win9xMetrics.buttonMinHeight)
             .background(background)
-            .clickable(
+            .win9xClickable(
                 interactionSource = interactionSource,
-                indication = FocusDashIndication(Win9xMetrics.focusButtonInset),
                 enabled = enabled,
+                indication = FocusDashIndication(Win9xMetrics.focusButtonInset),
+                role = Role.Button,
+                focusRequester = focusRequester,
+                activateOnEnter = true,
                 onClick = onClick,
             )
             .then(
-                if (enabled && isPressed) Modifier.win9xBorder(borders.pressed)
-                else Modifier.win9xBorder(borders.normal)
+                when {
+                    isDefault -> Modifier.defaultButtonBorder(pressed = activePressed)
+                    activePressed -> Modifier.win9xBorder(borders.pressed)
+                    else -> Modifier.win9xBorder(borders.normal)
+                }
             )
             .padding(defaultPadding)
-            .then(if (enabled && isPressed) Modifier.offset(1.dp, 1.dp) else Modifier),
+            .then(if (activePressed) Modifier.offset(1.dp, 1.dp) else Modifier),
         contentAlignment = Alignment.Center,
         content = {
             CompositionLocalProvider(LocalContentEnabled provides enabled) {

@@ -110,15 +110,17 @@ Button(onClick = { /* Handle click */ }) {
 }
 ```
 
-### Option Set
+### Option Set Button
 
-An OptionSet is a collection of mutually exclusive options, rendered as radio buttons
+An OptionSetButton is a toggle command button that represents an option or mode (on, off, or mixed value), remaining pressed with a checkered face while set.
 
 Usage example:
 
 ```kotlin
 var set by remember { mutableStateOf(false) }
-OptionSetButton(set, onSetChanged = { set = it })
+OptionSetButton(set = set, onSetChanged = { set = it }) {
+    Text(if (set) "Set" else "Not set")
+}
 ```
 
 ### Menu Button
