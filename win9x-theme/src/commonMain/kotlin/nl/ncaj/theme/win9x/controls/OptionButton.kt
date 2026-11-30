@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.focusDashIndication
@@ -78,7 +80,10 @@ fun OptionButton(
             modifier = Modifier
                 .focusDashIndication(interactionSource)
                 .padding(Win9xMetrics.focusLabelClearance),
-            content = label
-        )
+        ) {
+            CompositionLocalProvider(LocalContentEnabled provides enabled) {
+                label()
+            }
+        }
     }
 }

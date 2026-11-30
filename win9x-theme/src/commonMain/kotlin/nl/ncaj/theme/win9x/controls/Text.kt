@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -14,7 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.ColorScheme
+import nl.ncaj.theme.win9x.LocalContentEnabled
+import nl.ncaj.theme.win9x.Typography
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.formatMnemonicText
 import nl.ncaj.theme.win9x.win9x_theme.generated.resources.Res
 import nl.ncaj.theme.win9x.win9x_theme.generated.resources.ms_sans_serif_bold
 import nl.ncaj.theme.win9x.win9x_theme.generated.resources.ms_sans_serif_regular
@@ -64,13 +68,57 @@ internal object TypographyTokens {
 fun Text(
     text: String,
     modifier: Modifier = Modifier,
-    style: TextStyle = TextDefaults.style(),
+    enabled: Boolean = LocalContentEnabled.current,
+    selected: Boolean = false,
+    mnemonic: Char? = null,
+    style: TextStyle = TextDefaults.style(enabled = enabled, selected = selected),
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
-    color: ColorProducer? = null
+    color: ColorProducer? = null,
+) {
+    if (mnemonic != null) {
+        BasicText(
+            text = formatMnemonicText(text, mnemonic),
+            modifier = modifier,
+            style = style,
+            onTextLayout = onTextLayout,
+            overflow = overflow,
+            softWrap = softWrap,
+            maxLines = maxLines,
+            minLines = minLines,
+            color = color,
+        )
+    } else {
+        BasicText(
+            text = text,
+            modifier = modifier,
+            style = style,
+            onTextLayout = onTextLayout,
+            overflow = overflow,
+            softWrap = softWrap,
+            maxLines = maxLines,
+            minLines = minLines,
+            color = color,
+        )
+    }
+}
+
+@Composable
+fun Text(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = LocalContentEnabled.current,
+    selected: Boolean = false,
+    style: TextStyle = TextDefaults.style(enabled = enabled, selected = selected),
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    color: ColorProducer? = null,
 ) {
     BasicText(
         text = text,
@@ -81,47 +129,29 @@ fun Text(
         softWrap = softWrap,
         maxLines = maxLines,
         minLines = minLines,
-        color = color
+        color = color,
     )
 }
 
-@Composable
-fun Text(
-    text: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    selected: Boolean = false,
-    style: TextStyle = TextDefaults.style(enabled, selected),
-    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    overflow: TextOverflow = TextOverflow.Clip,
-    softWrap: Boolean = true,
-    maxLines: Int = Int.MAX_VALUE,
-    minLines: Int = 1,
-    color: ColorProducer? = null
-) {
-    Text(
-        text = text,
-        modifier = modifier,
-        style = style,
-        onTextLayout = onTextLayout,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-        minLines = minLines,
-        color = color
-    )
+internal fun resolveTextStyle(
+    typography: Typography,
+    enabled: Boolean,
+    selected: Boolean,
+): TextStyle = when {
+    !enabled && selected -> typography.disabled.copy(shadow = null)
+    !enabled -> typography.disabled
+    selected -> typography.focused
+    else -> typography.default
 }
 
 object TextDefaults {
     @Composable
     fun style(
-        enabled: Boolean = true,
+        enabled: Boolean = LocalContentEnabled.current,
         selected: Boolean = false,
-    ): TextStyle {
-        return when {
-            !enabled -> Win9xTheme.typography.disabled
-            selected -> Win9xTheme.typography.focused
-            else -> Win9xTheme.typography.default
-        }
-    }
+    ): TextStyle = resolveTextStyle(
+        typography = Win9xTheme.typography,
+        enabled = enabled,
+        selected = selected,
+    )
 }

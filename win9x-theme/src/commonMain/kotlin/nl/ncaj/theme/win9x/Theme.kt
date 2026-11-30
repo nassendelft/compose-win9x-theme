@@ -188,6 +188,13 @@ internal fun defaultTypography(colorScheme: ColorScheme): Typography {
 internal val LocalColorScheme = staticCompositionLocalOf { ColorScheme() }
 internal val LocalTypography = staticCompositionLocalOf { Typography() }
 
+/**
+ * Indicates whether the enclosing control is enabled. Descendant [nl.ncaj.theme.win9x.controls.Text]
+ * composables read this by default so disabled containers automatically apply the engraved
+ * unavailable appearance without callers repeating `enabled = false`.
+ */
+val LocalContentEnabled = compositionLocalOf { true }
+
 object Win9xTheme {
     val colorScheme: ColorScheme
         @Composable

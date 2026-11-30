@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.FocusDashIndication
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xBorder
 import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
@@ -53,7 +55,11 @@ fun Button(
             .padding(defaultPadding)
             .then(if (enabled && isPressed) Modifier.offset(1.dp, 1.dp) else Modifier),
         contentAlignment = Alignment.Center,
-        content = { content() }
+        content = {
+            CompositionLocalProvider(LocalContentEnabled provides enabled) {
+                content()
+            }
+        }
     )
 }
 

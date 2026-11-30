@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.focusDashIndication
@@ -68,7 +69,10 @@ fun Checkbox(
             modifier = Modifier
                 .focusDashIndication(interactionSource)
                 .padding(Win9xMetrics.focusLabelClearance),
-            content = label
-        )
+        ) {
+            CompositionLocalProvider(LocalContentEnabled provides enabled) {
+                label()
+            }
+        }
     }
 }
