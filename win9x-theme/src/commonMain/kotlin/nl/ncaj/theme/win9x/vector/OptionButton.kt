@@ -6,11 +6,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 internal fun Backgrounds.optionButton(
     backgroundColor: Color,
+    outerTopLeftColor: Color = Color(0xFF808080),
+    innerTopLeftColor: Color = Color(0xFF000000),
+    innerBottomRightColor: Color = Color(0xFFDFDFDF),
+    outerBottomRightColor: Color = Color(0xFFFFFFFF),
 ): ImageVector = win9xIcon(
     name = "OptionButton",
     size = Size(12f, 12f),
 ) {
-    win9xPath(color = Color(0x80, 0x80, 0x80, 0xFF)) {
+    win9xPath(color = outerTopLeftColor) {
         moveTo(8f, 0f)
         lineToRelative(-4f, 0f)
         lineToRelative(0f, 1f)
@@ -39,7 +43,7 @@ internal fun Backgrounds.optionButton(
         close()
     }
 
-    win9xPath(color = Color(0x00, 0x00, 0x00, 0xFF)) {
+    win9xPath(color = innerTopLeftColor) {
         moveTo(8f, 1f)
         lineToRelative(-4f, 0f)
         lineToRelative(0f, 1f)
@@ -66,7 +70,7 @@ internal fun Backgrounds.optionButton(
         close()
     }
 
-    win9xPath(color = Color(0xDF, 0xDF, 0xDF, 0xFF)) {
+    win9xPath(color = innerBottomRightColor) {
         moveTo(9f, 3f)
         lineToRelative(1f, 0f)
         lineToRelative(0f, 1f)
@@ -101,7 +105,7 @@ internal fun Backgrounds.optionButton(
         close()
     }
 
-    win9xPath(color = Color(0xFF, 0xFF, 0xFF, 0xFF)) {
+    win9xPath(color = outerBottomRightColor) {
         moveTo(11f, 2f)
         lineToRelative(-1f, 0f)
         lineToRelative(0f, 2f)

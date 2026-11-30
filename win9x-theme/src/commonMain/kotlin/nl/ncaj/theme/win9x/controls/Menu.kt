@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
@@ -50,9 +49,9 @@ fun MenuItemCascade(
                 modifier = Modifier.rotate(-90f),
                 colorFilter = ColorFilter.tint(
                     when {
-                        selected -> Color.White
-                        enabled -> Color.Black
-                        else -> Color(0xFF808080)
+                        selected -> Win9xTheme.colorScheme.highlightText
+                        enabled -> Win9xTheme.colorScheme.buttonText
+                        else -> Win9xTheme.colorScheme.grayText
                     }
                 ),
             )
@@ -84,9 +83,9 @@ fun MenuItemOptionButton(
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when {
-                            selected -> Color.White
-                            enabled -> Color.Black
-                            else -> Color(0xFF808080)
+                            selected -> Win9xTheme.colorScheme.highlightText
+                            enabled -> Win9xTheme.colorScheme.buttonText
+                            else -> Win9xTheme.colorScheme.grayText
                         }
                     ),
                 )
@@ -119,9 +118,9 @@ fun MenuItemCheckBox(
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when {
-                            selected -> Color.White
-                            enabled -> Color.Black
-                            else -> Color(0xFF808080)
+                            selected -> Win9xTheme.colorScheme.highlightText
+                            enabled -> Win9xTheme.colorScheme.buttonText
+                            else -> Win9xTheme.colorScheme.grayText
                         }
                     ),
                 )

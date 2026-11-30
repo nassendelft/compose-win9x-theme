@@ -66,7 +66,7 @@ fun DropDownListBox(
                     onClick = { onExpandChange(!expanded) }
                 )
                 .onGloballyPositioned { containerSize = it.size }
-                .background(if (enabled) Win9xTheme.colorScheme.buttonHighlight else Win9xTheme.colorScheme.buttonFace)
+                .background(if (enabled) Win9xTheme.colorScheme.window else Win9xTheme.colorScheme.buttonFace)
                 .sunkenBorder(),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -105,7 +105,7 @@ fun DropDownListBox(
                 Column(
                     modifier = Modifier
                         .width(containerSize.width.toDp())
-                        .background(Win9xTheme.colorScheme.buttonHighlight)
+                        .background(Win9xTheme.colorScheme.window)
                         .border(BorderStroke(1.dp, Win9xTheme.colorScheme.windowFrame)),
                     content = content
                 )

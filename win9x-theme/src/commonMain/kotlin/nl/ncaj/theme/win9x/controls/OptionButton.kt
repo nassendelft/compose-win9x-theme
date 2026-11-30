@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
@@ -33,10 +32,11 @@ fun OptionButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val colorScheme = Win9xTheme.colorScheme
     val backgroundColor = when {
-        isPressed && enabled -> Win9xTheme.colorScheme.buttonShadow
-        enabled -> Win9xTheme.colorScheme.buttonHighlight
-        else -> Color(0xC0, 0xC0, 0xC0)
+        isPressed && enabled -> colorScheme.buttonShadow
+        enabled -> colorScheme.window
+        else -> colorScheme.buttonFace
     }
     Row(
         modifier = modifier
@@ -51,14 +51,24 @@ fun OptionButton(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = rememberVectorPainter(Backgrounds.optionButton(backgroundColor)),
+                painter = rememberVectorPainter(
+                    Backgrounds.optionButton(
+                        backgroundColor = backgroundColor,
+                        outerTopLeftColor = colorScheme.buttonShadow,
+                        innerTopLeftColor = colorScheme.windowFrame,
+                        innerBottomRightColor = colorScheme.buttonLight,
+                        outerBottomRightColor = colorScheme.buttonHighlight,
+                    )
+                ),
                 contentDescription = "",
             )
             if (checked) {
                 Image(
                     painter = rememberVectorPainter(Icons.OptionButtonDot),
                     contentDescription = if (checked) "checked" else "unchecked",
-                    colorFilter = ColorFilter.tint(if (enabled) Color.Black else Color(0xFF808080))
+                    colorFilter = ColorFilter.tint(
+                        if (enabled) colorScheme.windowText else colorScheme.grayText
+                    )
                 )
             }
         }

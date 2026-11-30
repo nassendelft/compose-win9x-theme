@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.VisualTransformation
@@ -36,7 +35,7 @@ fun TextBox(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    cursorBrush: Brush = SolidColor(Color.Black),
+    cursorBrush: Brush = SolidColor(Win9xTheme.colorScheme.windowText),
     trailingCommandButton: (@Composable () -> Unit)? = null
 ) {
     BasicTextField(
@@ -58,7 +57,7 @@ fun TextBox(
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier
-                    .background(if (enabled) Win9xTheme.colorScheme.buttonHighlight else Win9xTheme.colorScheme.buttonFace)
+                    .background(if (enabled) Win9xTheme.colorScheme.window else Win9xTheme.colorScheme.buttonFace)
                     .sunkenBorder(),
             ) {
                 Box(

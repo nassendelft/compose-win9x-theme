@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -25,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.*
 
 class DetailsListViewScope internal constructor() {
@@ -165,7 +163,7 @@ fun DetailsListView(
         modifier = modifier.sunkenBorder(),
     ) {
         Box(
-            modifier.background(Color.White)
+            modifier.background(Win9xTheme.colorScheme.window)
                 .clickable {} // forces focus to be removed from child if not directly clicked on a child
         ) {
             Column(
@@ -223,7 +221,7 @@ fun ColumnHeading(
         leadingIcon?.invoke()
         Text(
             text = label,
-            style = Win9xTheme.typography.default.copy(fontSize = 12.sp),
+            style = Win9xTheme.typography.default,
             maxLines = 1,
             minLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -245,7 +243,7 @@ fun DetailsViewListItem(
 
     val textStyle = when {
         !enabled -> Win9xTheme.typography.disabled
-        isFocused -> Win9xTheme.typography.caption
+        isFocused -> Win9xTheme.typography.focused
         else -> Win9xTheme.typography.default
     }
 
@@ -269,7 +267,7 @@ fun DetailsViewListItem(
         }
         Text(
             text = label,
-            style = textStyle.copy(fontSize = 12.sp),
+            style = textStyle,
             maxLines = 1,
             minLines = 1,
             overflow = TextOverflow.Ellipsis,

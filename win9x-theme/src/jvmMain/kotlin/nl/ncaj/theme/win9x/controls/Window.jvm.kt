@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.*
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawDashFocus
@@ -90,7 +89,7 @@ fun Window(
 
                     Text(
                         text = title,
-                        style = Win9xTheme.typography.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                        style = Win9xTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.padding(horizontal = 2.dp)
                             .weight(1f)
                             .titleBarGestures(

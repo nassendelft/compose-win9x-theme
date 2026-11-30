@@ -273,7 +273,7 @@ private fun ScrollbarExample() {
         Text(
             text = "Some text that is repeated multiple times\n".repeat(15),
             modifier = Modifier
-                .background(Win9xTheme.colorScheme.buttonHighlight)
+                .background(Win9xTheme.colorScheme.window)
                 .padding(4.dp)
                 .horizontalScroll(horizontalScrollState)
                 .verticalScroll(verticalScrollState)

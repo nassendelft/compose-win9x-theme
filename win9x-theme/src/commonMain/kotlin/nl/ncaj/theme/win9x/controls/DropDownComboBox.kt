@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -49,7 +48,7 @@ fun DropDownComboBox(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    cursorBrush: Brush = SolidColor(Color.Black),
+    cursorBrush: Brush = SolidColor(Win9xTheme.colorScheme.windowText),
     content: @Composable ColumnScope.() -> Unit
 ) = with(LocalDensity.current) {
     var containerSize = remember { IntSize.Zero }
@@ -90,7 +89,7 @@ fun DropDownComboBox(
                     Column(
                         modifier = Modifier
                             .width(containerSize.width.toDp())
-                            .background(Win9xTheme.colorScheme.buttonHighlight)
+                            .background(Win9xTheme.colorScheme.window)
                             .border(BorderStroke(1.dp, Win9xTheme.colorScheme.windowFrame)),
                         content = content
                     )

@@ -46,8 +46,8 @@ fun Checkbox(
                 .defaultMinSize(13.dp, 13.dp)
                 .pressColorIndication(
                     interactionSource = interactionSource,
-                    pressColor = if(enabled) Win9xTheme.colorScheme.buttonShadow else Color.Unspecified,
-                    backgroundColor = if (enabled) Win9xTheme.colorScheme.buttonHighlight else Win9xTheme.colorScheme.buttonFace
+                    pressColor = if (enabled) Win9xTheme.colorScheme.buttonShadow else Color.Unspecified,
+                    backgroundColor = if (enabled) Win9xTheme.colorScheme.window else Win9xTheme.colorScheme.buttonFace
                 )
                 .sunkenBorder(),
             contentAlignment = Alignment.Center
@@ -56,7 +56,9 @@ fun Checkbox(
                 Image(
                     painter = rememberVectorPainter(Icons.Checkmark),
                     contentDescription = "checked",
-                    colorFilter = ColorFilter.tint(if (enabled) Color.Black else Color(0xFF808080)),
+                    colorFilter = ColorFilter.tint(
+                        if (enabled) Win9xTheme.colorScheme.windowText else Win9xTheme.colorScheme.grayText
+                    ),
                 )
             }
         }

@@ -12,7 +12,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.windowBorder
 
@@ -43,7 +42,7 @@ fun TitleBar(
         icon?.invoke()
         Text(
             text = title,
-            style = Win9xTheme.typography.caption.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+            style = Win9xTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         Spacer(Modifier.weight(1f))

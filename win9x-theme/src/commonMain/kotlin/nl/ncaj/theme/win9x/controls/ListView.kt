@@ -9,10 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.focusDashIndication
 import nl.ncaj.theme.win9x.selectionBackground
@@ -32,7 +30,7 @@ fun LargeIconListItem(
 
     val textStyle = when {
         !enabled -> Win9xTheme.typography.disabled
-        isFocused -> Win9xTheme.typography.caption
+        isFocused -> Win9xTheme.typography.focused
         else -> Win9xTheme.typography.default
     }
 
@@ -51,7 +49,7 @@ fun LargeIconListItem(
         Spacer(Modifier.height(4.dp))
         Text(
             text = label,
-            style = textStyle.copy(fontSize = 12.sp),
+            style = textStyle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -79,7 +77,7 @@ fun SmallIconListItem(
 
     val textStyle = when {
         !enabled -> Win9xTheme.typography.disabled
-        isFocused -> Win9xTheme.typography.caption
+        isFocused -> Win9xTheme.typography.focused
         else -> Win9xTheme.typography.default
     }
 
@@ -97,7 +95,7 @@ fun SmallIconListItem(
             Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                style = textStyle.copy(fontSize = 12.sp),
+                style = textStyle,
                 modifier = Modifier
                     .focusDashIndication(interactionSource)
                     .padding(horizontal = 1.dp, vertical = 2.dp)
@@ -120,7 +118,7 @@ fun HorizontalListView(
     ) {
         FlowColumn(
             modifier = modifier
-                .background(Color.White)
+                .background(Win9xTheme.colorScheme.window)
                 .horizontalScroll(horizontalScroll)
                 .clickable {}, // forces focus to be removed from child if not directly clicked on a child
             content = { content() }
@@ -141,7 +139,7 @@ fun VerticalListView(
     ) {
         FlowRow(
             modifier = modifier
-                .background(Color.White)
+                .background(Win9xTheme.colorScheme.window)
                 .verticalScroll(verticalScroll)
                 .clickable {}, // forces focus to be removed from child if not directly clicked on a child
             content = { content() },

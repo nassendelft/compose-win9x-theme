@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
@@ -137,6 +136,7 @@ fun Slider(
             )
 
             //  steps
+            val tickColor = Win9xTheme.colorScheme.windowFrame
             Canvas(Modifier.height(4.dp)) {
                 val minX = thumbWidth / 2
                 val maxX = size.width.toInt() - minX
@@ -144,7 +144,7 @@ fun Slider(
 
                 (minX..maxX step step).forEach { x ->
                     drawLine(
-                        Color.Black,
+                        tickColor,
                         Offset(x.toFloat(), 0f),
                         Offset(x.toFloat(), size.height)
                     )

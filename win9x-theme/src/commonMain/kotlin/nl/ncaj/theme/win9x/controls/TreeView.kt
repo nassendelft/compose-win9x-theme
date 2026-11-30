@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.DashedHorizontalLine
 import nl.ncaj.theme.win9x.DashedVerticalLine
 import nl.ncaj.theme.win9x.Win9xTheme
@@ -119,7 +118,7 @@ fun TreeView(
             showRelationship = showRelationship,
             state = lazyListState,
             modifier = modifier
-                .background(Win9xTheme.colorScheme.buttonHighlight)
+                .background(Win9xTheme.colorScheme.window)
                 .horizontalScroll(horizontalScroll)
         )
     }
@@ -241,7 +240,7 @@ private fun ExpandToggle(
 ) {
     Box(
         modifier = modifier
-            .background(Win9xTheme.colorScheme.buttonHighlight)
+            .background(Win9xTheme.colorScheme.window)
             .border(1.dp, Win9xTheme.colorScheme.buttonShadow)
             .clickable(
                 interactionSource = interactionSource,
@@ -252,7 +251,7 @@ private fun ExpandToggle(
     ) {
         Text(
             text = if (expanded) "-" else "+",
-            style = Win9xTheme.typography.default.copy(fontSize = 11.sp),
+            style = Win9xTheme.typography.default,
             modifier = Modifier.offset(0.5.dp, (-0.5).dp)
         )
     }
