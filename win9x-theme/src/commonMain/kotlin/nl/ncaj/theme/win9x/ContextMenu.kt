@@ -18,7 +18,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -111,6 +111,7 @@ internal class ClampedContextMenuPositionProvider(
  */
 fun Modifier.win9xContextMenu(
     enabled: Boolean = true,
+    pass: PointerEventPass = PointerEventPass.Main,
     onSecondaryPress: (() -> Unit)? = null,
     onOpenContextMenu: (offset: IntOffset) -> Unit,
 ): Modifier = composed {
@@ -120,22 +121,25 @@ fun Modifier.win9xContextMenu(
 
     this
         .onSizeChanged { componentSize = it }
-        .onKeyEvent { event ->
-            if (!enabled || !isContextMenuKeyEvent(event)) return@onKeyEvent false
+        .onPreviewKeyEvent { event ->
+            if (!enabled || !isContextMenuKeyEvent(event)) return@onPreviewKeyEvent false
             currentOnOpen(IntOffset(componentSize.width / 2, componentSize.height / 2))
             true
         }
-        .pointerInput(enabled) {
+        .pointerInput(enabled, pass) {
             if (!enabled) return@pointerInput
             awaitPointerEventScope {
                 var trackingSecondary = false
                 while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val event = awaitPointerEvent(pass)
                     when (event.type) {
                         PointerEventType.Press -> {
                             if (event.buttons.isSecondaryPressed) {
                                 val change = event.changes.firstOrNull { !it.isConsumed }
                                 if (change != null) {
+                                    if (pass == PointerEventPass.Initial) {
+                                        change.consume()
+                                    }
                                     trackingSecondary = true
                                     currentOnSecondaryPress?.invoke()
                                 }

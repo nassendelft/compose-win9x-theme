@@ -29,6 +29,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -160,4 +164,89 @@ fun Modifier.win9xClickable(
                 }
             }
         }
+}
+
+/**
+ * Windows 9x press-and-hold auto-repeat interaction modifier (used by spin buttons and scroll bar arrows):
+ * - Pressing Mouse Button 1 invokes [onPressStart] and immediately fires [onStep].
+ * - Holding inside bounds repeats [onStep] after [initialDelayMillis] every [repeatIntervalMillis].
+ * - Dragging outside pauses auto-repeat and reverts pressed appearance; dragging back inside resumes both.
+ */
+fun Modifier.win9xAutoRepeatPress(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+    initialDelayMillis: Long = 400L,
+    repeatIntervalMillis: Long = 60L,
+    onPressStart: (() -> Unit)? = null,
+    onStep: () -> Unit,
+): Modifier = composed {
+    val currentOnStep by rememberUpdatedState(onStep)
+    val currentOnPressStart by rememberUpdatedState(onPressStart)
+
+    this.pointerInput(enabled, interactionSource, initialDelayMillis, repeatIntervalMillis) {
+        if (!enabled) return@pointerInput
+        coroutineScope {
+            val scope = this
+            awaitPointerEventScope {
+                while (true) {
+                    val downEvent = awaitPointerEvent(PointerEventPass.Main)
+                    if (downEvent.type != PointerEventType.Press) continue
+                    val downChange = downEvent.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                    val isTouch = downEvent.changes.any { it.type == PointerType.Touch }
+                    if (!isTouch && !downEvent.buttons.isPrimaryPressed) continue
+
+                    val pointerId = downChange.id
+                    downChange.consume()
+                    currentOnPressStart?.invoke()
+                    currentOnStep()
+
+                    var inside = true
+                    var activePress: PressInteraction.Press? = PressInteraction.Press(downChange.position).also {
+                        interactionSource.tryEmit(it)
+                    }
+
+                    val repeatJob = scope.launch {
+                        delay(initialDelayMillis)
+                        while (isActive) {
+                            if (inside) {
+                                currentOnStep()
+                            }
+                            delay(repeatIntervalMillis)
+                        }
+                    }
+
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            inside = isPositionInBounds(change.position, size)
+
+                            if (!change.pressed) {
+                                if (inside && !change.isConsumed) {
+                                    change.consume()
+                                    activePress?.let { interactionSource.tryEmit(PressInteraction.Release(it)) }
+                                } else {
+                                    activePress?.let { interactionSource.tryEmit(PressInteraction.Cancel(it)) }
+                                }
+                                activePress = null
+                                break
+                            }
+
+                            if (inside && activePress == null) {
+                                activePress = PressInteraction.Press(change.position).also {
+                                    interactionSource.tryEmit(it)
+                                }
+                            } else if (!inside && activePress != null) {
+                                interactionSource.tryEmit(PressInteraction.Cancel(activePress))
+                                activePress = null
+                            }
+                        }
+                    } finally {
+                        repeatJob.cancel()
+                        activePress?.let { interactionSource.tryEmit(PressInteraction.Cancel(it)) }
+                    }
+                }
+            }
+        }
+    }
 }

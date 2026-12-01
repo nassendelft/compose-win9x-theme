@@ -259,10 +259,18 @@ private fun CheckboxExample() {
 @Composable
 private fun TextBoxExample() {
     var text by remember { mutableStateOf("Default") }
-    Column {
-        TextBox(text, onValueChange = { text = it }, maxLines = 1)
-        Spacer(modifier = Modifier.height(2.dp))
-        TextBox("Disabled", onValueChange = {}, enabled = false)
+    var multilineText by remember { mutableStateOf("Line 1\nLine 2\nLine 3\nLine 4\nLine 5") }
+    val scrollState = rememberScrollState()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TextBox(text, onValueChange = { text = it }, singleLine = true)
+        TextBox("Read-only", onValueChange = {}, readOnly = true, singleLine = true)
+        TextBox("Disabled", onValueChange = {}, enabled = false, singleLine = true)
+        TextBox(
+            value = multilineText,
+            onValueChange = { multilineText = it },
+            verticalScrollState = scrollState,
+            modifier = Modifier.size(140.dp, 54.dp),
+        )
     }
 }
 
@@ -317,17 +325,22 @@ private fun ScrollbarExample() {
 
 @Composable
 private fun SpinBoxExample() {
-    val decimalRegex = """[^0-9]""".toRegex()
     var value by remember { mutableIntStateOf(1) }
 
-    SpinBox(
-        value.toString(),
-        onValueChange = {
-            value = decimalRegex.replace(it, "").takeIf { it.isNotBlank() }?.toInt() ?: 0
-        },
-        onIncrease = { value++ },
-        onDecrease = { value-- },
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SpinBox(
+            value = value,
+            onValueChange = { value = it },
+            range = 1..12,
+            wrapAround = true,
+        )
+        SpinBox(
+            value = 5,
+            onValueChange = {},
+            range = 0..10,
+            enabled = false,
+        )
+    }
 }
 
 @OptIn(ExperimentalResourceApi::class)
