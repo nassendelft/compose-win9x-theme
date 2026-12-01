@@ -346,23 +346,42 @@ private fun ListBoxExample() {
 
 @Composable
 private fun ScrollbarExample() {
+    var overflowContent by remember { mutableStateOf(true) }
     val horizontalScrollState = rememberScrollState()
     val verticalScrollState = rememberScrollState()
     val horizontalScrollbarAdapter = rememberScrollbarAdapter(horizontalScrollState)
     val verticalScrollbarAdapter = rememberScrollbarAdapter(verticalScrollState)
 
-    ScrollableHost(
-        modifier = Modifier.sunkenBorder(),
-        horizontalScrollbarAdapter = horizontalScrollbarAdapter,
-        verticalScrollbarAdapter = verticalScrollbarAdapter,
-    ) {
-        Text(
-            text = "Some text that is repeated multiple times\n".repeat(15),
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScrollableHost(
             modifier = Modifier
-                .background(Win9xTheme.colorScheme.window)
-                .padding(4.dp)
-                .horizontalScroll(horizontalScrollState)
-                .verticalScroll(verticalScrollState)
+                .fillMaxWidth()
+                .weight(1f)
+                .sunkenBorder(),
+            horizontalScrollbarAdapter = horizontalScrollbarAdapter,
+            verticalScrollbarAdapter = verticalScrollbarAdapter,
+        ) {
+            Text(
+                text = if (overflowContent) {
+                    (1..20).joinToString("\n") { line ->
+                        "Line $line: Some text that extends past the viewport edge"
+                    }
+                } else {
+                    "Fits within viewport"
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Win9xTheme.colorScheme.window)
+                    .padding(4.dp)
+                    .horizontalScroll(horizontalScrollState)
+                    .verticalScroll(verticalScrollState)
+            )
+        }
+        Checkbox(
+            checked = overflowContent,
+            onCheckChange = { overflowContent = it },
+            label = { Text("Overflow content") },
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -469,19 +488,45 @@ private fun TreeViewExample() {
 
 @Composable
 private fun TabsExample() {
-    var selectedTabIndex by remember { mutableIntStateOf(1) }
+    val tabSpecs = remember {
+        listOf(
+            "General" to 'G',
+            "Display" to 'D',
+            "Sounds" to 'S',
+            "Disabled" to 'i',
+            "Network" to 'N',
+            "Advanced" to 'A',
+        )
+    }
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var pageOption by remember { mutableStateOf(true) }
 
     TabHost(
         selectedTabIndex = selectedTabIndex,
         onTabSelected = { selectedTabIndex = it },
-        tabCount = 3,
-        tabs = { Text("Tab ${it + 1}") },
+        tabCount = tabSpecs.size,
+        tabEnabled = { it != 3 },
+        tabMnemonic = { tabSpecs[it].second },
+        tabTooltip = { index ->
+            if (index == 3) "Unavailable tab" else "${tabSpecs[index].first} page"
+        },
+        tabs = { index ->
+            val (label, mnemonic) = tabSpecs[index]
+            Text(text = label, mnemonic = mnemonic)
+        },
         modifier = Modifier.fillMaxSize(),
         content = {
-            Text(
-                text = "Tab selected: ${selectedTabIndex + 1}",
-                modifier = Modifier.fillMaxSize()
-            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxSize().padding(4.dp),
+            ) {
+                Text(text = "Tab: ${tabSpecs[selectedTabIndex].first}")
+                Checkbox(
+                    checked = pageOption,
+                    onCheckChange = { pageOption = it },
+                    label = { Text("Ctrl+Tab inside page") },
+                )
+            }
         },
     )
 }

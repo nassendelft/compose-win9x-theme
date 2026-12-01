@@ -3,43 +3,63 @@ package nl.ncaj.theme.win9x.controls
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.*
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.checkeredBackground
 import nl.ncaj.theme.win9x.vector.ArrowDown
-import nl.ncaj.theme.win9x.vector.ArrowDownDisabled
 import nl.ncaj.theme.win9x.vector.Icons
+import nl.ncaj.theme.win9x.win9xBorder
+import nl.ncaj.theme.win9x.win9xAutoRepeatPress
 import nl.ncaj.theme.win9x.windowBorder
 import kotlin.js.JsName
 import kotlin.math.abs
@@ -287,45 +307,97 @@ internal class ScrollableScrollbarAdapter(
 internal val ScrollbarAdapter.maxScrollOffset: Double
     get() = (contentSize - viewportSize).coerceAtLeast(0.0)
 
+internal fun calculatePageScrollStep(
+    viewportSize: Double,
+    lineOverlapPx: Double,
+): Double {
+    if (viewportSize <= 0.0) return 0.0
+    val overlap = lineOverlapPx.coerceAtLeast(0.0)
+    return if (viewportSize > overlap) {
+        (viewportSize - overlap).coerceAtLeast(1.0)
+    } else {
+        viewportSize
+    }
+}
+
+internal fun isPointerWithinThumbHotZone(
+    crossCoord: Float,
+    thicknessPx: Float,
+    hotZoneMarginPx: Float,
+): Boolean = crossCoord >= -hotZoneMarginPx && crossCoord <= thicknessPx + hotZoneMarginPx
+
+internal fun isPointerOnShaftSegment(
+    position: Offset,
+    isVertical: Boolean,
+    thicknessPx: Float,
+    trackStartPx: Float,
+    trackEndPx: Float,
+    thumbRange: IntRange,
+    expectedDirection: Int,
+): Boolean {
+    if (expectedDirection == 0) return false
+    val cross = if (isVertical) position.x else position.y
+    val axis = if (isVertical) position.y else position.x
+    if (cross < 0f || cross > thicknessPx) return false
+    if (axis < trackStartPx || axis > trackEndPx) return false
+    val direction = when {
+        axis < thumbRange.first -> -1
+        axis > thumbRange.last -> 1
+        else -> 0
+    }
+    return direction == expectedDirection
+}
+
 internal class SliderAdapter(
     internal val adapter: ScrollbarAdapter,
     private val trackSize: Int,
     private val minHeight: Int,
     private val reverseLayout: Boolean,
-    private val isVertical: Boolean,
 ) {
-
     private val contentSize get() = adapter.contentSize
+
+    val isScrollable: Boolean
+        get() = adapter.maxScrollOffset > 0.0
 
     private val visiblePart: Double
         get() {
             val contentSize = contentSize
-            return if (contentSize == 0.0)
+            return if (contentSize == 0.0) {
                 1.0
-            else
+            } else {
                 (adapter.viewportSize / contentSize).coerceAtMost(1.0)
+            }
         }
 
-    val thumbSize
-        get() = (trackSize * visiblePart).coerceAtLeast(minHeight.toDouble())
+    val thumbSize: Double
+        get() {
+            val availableTrack = trackSize.toDouble().coerceAtLeast(0.0)
+            val clampedMin = minHeight.toDouble().coerceAtMost(availableTrack)
+            return (availableTrack * visiblePart).coerceIn(clampedMin, availableTrack)
+        }
 
     private val scrollScale: Double
         get() {
-            val extraScrollbarSpace = trackSize - thumbSize
-            val extraContentSpace = adapter.maxScrollOffset  // == contentSize - viewportSize
+            val extraScrollbarSpace = (trackSize - thumbSize).coerceAtLeast(0.0)
+            val extraContentSpace = adapter.maxScrollOffset
             return if (extraContentSpace == 0.0) 1.0 else extraScrollbarSpace / extraContentSpace
         }
 
     private var rawPosition: Double
         get() = scrollScale * adapter.scrollOffset
         set(value) {
+            val targetOffset = if (scrollScale == 0.0) 0.0 else value / scrollScale
             runBlockingIfPossible {
-                adapter.scrollTo(value / scrollScale)
+                adapter.scrollTo(targetOffset.coerceIn(0.0, adapter.maxScrollOffset))
             }
         }
 
     var position: Double
-        get() = if (reverseLayout) trackSize - thumbSize - rawPosition else rawPosition
+        get() = if (reverseLayout) {
+            (trackSize - thumbSize - rawPosition).coerceAtLeast(0.0)
+        } else {
+            rawPosition
+        }
         set(value) {
             rawPosition = if (reverseLayout) {
                 trackSize - thumbSize - value
@@ -334,27 +406,31 @@ internal class SliderAdapter(
             }
         }
 
-    // How much of the current drag was ignored because we've reached the end of the scrollbar area
-    private var unscrolledDragDistance = 0.0
+    private var dragStartScrollOffset = 0.0
+    private var dragStartPosition = 0.0
 
-    /** Called when the thumb dragging starts */
+    /** Records the initial scroll offset and thumb position when a thumb drag begins. */
     fun onDragStarted() {
-        unscrolledDragDistance = 0.0
+        dragStartScrollOffset = adapter.scrollOffset
+        dragStartPosition = position
     }
 
-    /** Called on every movement while dragging the thumb */
-    fun onDragDelta(offset: Offset) {
-        val dragDelta = if (isVertical) offset.y else offset.x
-        val maxScrollPosition = adapter.maxScrollOffset * scrollScale
-        val currentPosition = position
-        val targetPosition =
-            (currentPosition + dragDelta + unscrolledDragDistance).coerceIn(0.0, maxScrollPosition)
-        val sliderDelta = targetPosition - currentPosition
-
-        // Have to add to position for smooth content scroll if the items are of different size
-        position += sliderDelta
-
-        unscrolledDragDistance += dragDelta - sliderDelta
+    /**
+     * Updates the scroll offset from a thumb drag delta relative to drag start.
+     * When [withinHotZone] is false, the thumb snaps back to its pre-drag scroll offset.
+     */
+    fun onDragOffsetFromStart(axisDeltaFromStart: Float, withinHotZone: Boolean) {
+        if (!withinHotZone) {
+            if (adapter.scrollOffset != dragStartScrollOffset) {
+                runBlockingIfPossible {
+                    adapter.scrollTo(dragStartScrollOffset)
+                }
+            }
+            return
+        }
+        val maxScrollPosition = (trackSize - thumbSize).coerceAtLeast(0.0)
+        val targetPosition = (dragStartPosition + axisDeltaFromStart).coerceIn(0.0, maxScrollPosition)
+        position = targetPosition
     }
 }
 
@@ -390,12 +466,15 @@ fun ScrollableHost(
     reverseLayout: Boolean = false,
     horizontalScrollbarAdapter: ScrollbarAdapter? = null,
     verticalScrollbarAdapter: ScrollbarAdapter? = null,
+    disableArrowButtonsIfNotScrollable: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
     check(verticalScrollbarAdapter != null || horizontalScrollbarAdapter != null) {
         "Setting both vertical scrollbarAdapter and horizontal scrollbarAdapter to null does not make sense"
     }
+
+    val hasBothScrollbars = horizontalScrollbarAdapter != null && verticalScrollbarAdapter != null
 
     Layout(
         content = {
@@ -406,7 +485,7 @@ fun ScrollableHost(
                     isVertical = false,
                     interactionSource = interactionSource,
                     reverseLayout = reverseLayout,
-                    disableArrowButtonsIfNotScrollable = false,
+                    disableArrowButtonsIfNotScrollable = disableArrowButtonsIfNotScrollable,
                 )
             }
             verticalScrollbarAdapter?.let {
@@ -415,42 +494,50 @@ fun ScrollableHost(
                     isVertical = true,
                     interactionSource = interactionSource,
                     reverseLayout = reverseLayout,
-                    disableArrowButtonsIfNotScrollable = false,
+                    disableArrowButtonsIfNotScrollable = disableArrowButtonsIfNotScrollable,
                 )
+            }
+            if (hasBothScrollbars) {
+                Box(Modifier.background(Win9xTheme.colorScheme.buttonFace))
             }
         },
         modifier = modifier,
         measurePolicy = object : MeasurePolicy {
             override fun MeasureScope.measure(
                 measurables: List<Measurable>,
-                constraints: Constraints
+                constraints: Constraints,
             ): MeasureResult {
                 val contentMeasurable = measurables[0]
-                val horizontalMeasurable = if(horizontalScrollbarAdapter != null) measurables[1] else null
-                val verticalMeasurable = if(horizontalScrollbarAdapter != null && verticalScrollbarAdapter != null)
-                    measurables[2]
-                else if(horizontalScrollbarAdapter == null && verticalScrollbarAdapter != null)
-                    measurables[1]
-                else null
+                val horizontalMeasurable = if (horizontalScrollbarAdapter != null) measurables[1] else null
+                val verticalMeasurable = when {
+                    horizontalScrollbarAdapter != null && verticalScrollbarAdapter != null -> measurables[2]
+                    horizontalScrollbarAdapter == null && verticalScrollbarAdapter != null -> measurables[1]
+                    else -> null
+                }
+                val cornerMeasurable = if (hasBothScrollbars) measurables[3] else null
 
                 val maxWidth = constraints.maxWidth
                 val maxHeight = constraints.maxHeight
 
-                val horizontalScrollPlaceable = if (horizontalMeasurable != null) {
-                    val offset = verticalMeasurable?.maxIntrinsicWidth(maxWidth) ?: 0
-                    horizontalMeasurable.measure(Constraints.fixedWidth(maxWidth - offset))
-                } else null
+                val verticalIntrinsicWidth = verticalMeasurable?.maxIntrinsicWidth(maxHeight) ?: 0
+                val horizontalIntrinsicHeight = horizontalMeasurable?.maxIntrinsicHeight(maxWidth) ?: 0
 
-                val verticalScrollPlaceable = if (verticalMeasurable != null) {
-                    val offset = horizontalMeasurable?.maxIntrinsicHeight(maxHeight) ?: 0
-                    verticalMeasurable.measure(Constraints.fixedHeight(maxHeight - offset))
-                } else null
+                val horizontalScrollPlaceable = horizontalMeasurable?.measure(
+                    Constraints.fixedWidth((maxWidth - verticalIntrinsicWidth).coerceAtLeast(0))
+                )
+                val verticalScrollPlaceable = verticalMeasurable?.measure(
+                    Constraints.fixedHeight((maxHeight - horizontalIntrinsicHeight).coerceAtLeast(0))
+                )
 
                 val verticalWidth = verticalScrollPlaceable?.width ?: 0
                 val horizontalHeight = horizontalScrollPlaceable?.height ?: 0
+                val cornerPlaceable = cornerMeasurable?.measure(
+                    Constraints.fixed(verticalWidth, horizontalHeight)
+                )
+
                 val contentConstraints = Constraints.fixed(
-                    width = maxWidth - verticalWidth,
-                    height = maxHeight - horizontalHeight,
+                    width = (maxWidth - verticalWidth).coerceAtLeast(0),
+                    height = (maxHeight - horizontalHeight).coerceAtLeast(0),
                 )
 
                 val contentPlaceable = contentMeasurable.measure(contentConstraints)
@@ -462,29 +549,30 @@ fun ScrollableHost(
                     contentPlaceable.place(0, 0)
                     verticalScrollPlaceable?.place(contentPlaceable.width, 0)
                     horizontalScrollPlaceable?.place(0, contentPlaceable.height)
+                    cornerPlaceable?.place(contentPlaceable.width, contentPlaceable.height)
                 }
             }
 
             override fun IntrinsicMeasureScope.maxIntrinsicHeight(
                 measurables: List<IntrinsicMeasurable>,
-                width: Int
+                width: Int,
             ) = measurables[0].maxIntrinsicHeight(width)
 
             override fun IntrinsicMeasureScope.maxIntrinsicWidth(
                 measurables: List<IntrinsicMeasurable>,
-                height: Int
+                height: Int,
             ) = measurables[0].maxIntrinsicWidth(height)
 
             override fun IntrinsicMeasureScope.minIntrinsicHeight(
                 measurables: List<IntrinsicMeasurable>,
-                width: Int
+                width: Int,
             ) = measurables[0].minIntrinsicHeight(width)
 
             override fun IntrinsicMeasureScope.minIntrinsicWidth(
                 measurables: List<IntrinsicMeasurable>,
-                height: Int
-            ) = measurables[0].minIntrinsicHeight(height)
-        }
+                height: Int,
+            ) = measurables[0].minIntrinsicWidth(height)
+        },
     )
 }
 
@@ -492,7 +580,7 @@ fun ScrollableHost(
 fun HorizontalScrollBar(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     reverseLayout: Boolean = false,
     disableArrowButtonsIfNotScrollable: Boolean = true,
 ) = Scrollbar(
@@ -508,7 +596,7 @@ fun HorizontalScrollBar(
 fun VerticalScrollBar(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
-    interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     reverseLayout: Boolean = false,
     disableArrowButtonsIfNotScrollable: Boolean = true,
 ) = Scrollbar(
@@ -541,27 +629,37 @@ private fun Scrollbar(
         }
     }
 
-    var containerSize by remember { mutableStateOf(0) }
-
-    val minimalHeight = 15.dp.roundToPx()
-
-    val sliderAdapter = remember(adapter, containerSize, minimalHeight, reverseLayout, isVertical) {
-        SliderAdapter(adapter, containerSize, minimalHeight, reverseLayout, isVertical)
-    }
+    var trackLengthPx by remember { mutableIntStateOf(0) }
+    var pressedShaftDirection by remember { mutableIntStateOf(0) }
 
     val scrollThickness = 15.dp.roundToPx()
+    val minimalThumbLength = scrollThickness
+    val lineStepPx = 16.dp.toPx()
+    val hotZoneMarginPx = 100.dp.toPx()
+
+    val sliderAdapter = remember(adapter, trackLengthPx, minimalThumbLength, reverseLayout) {
+        SliderAdapter(adapter, trackLengthPx, minimalThumbLength, reverseLayout)
+    }
+
+    val isScrollable = sliderAdapter.isScrollable
+    val showThumb = isScrollable || !disableArrowButtonsIfNotScrollable
+
+    val currentSliderAdapter by rememberUpdatedState(sliderAdapter)
+    val currentInteractionSource by rememberUpdatedState(interactionSource)
+    val currentShowThumb by rememberUpdatedState(showThumb)
 
     val measurePolicy = if (isVertical) {
-        remember(sliderAdapter, scrollThickness) {
-            verticalMeasurePolicy(sliderAdapter, { containerSize = it }, scrollThickness)
+        remember(sliderAdapter, scrollThickness, showThumb) {
+            verticalMeasurePolicy(sliderAdapter, { trackLengthPx = it }, scrollThickness, showThumb)
         }
     } else {
-        remember(sliderAdapter, scrollThickness) {
-            horizontalMeasurePolicy(sliderAdapter, { containerSize = it }, scrollThickness)
+        remember(sliderAdapter, scrollThickness, showThumb) {
+            horizontalMeasurePolicy(sliderAdapter, { trackLengthPx = it }, scrollThickness, showThumb)
         }
     }
 
-    val scroller = rememberScroller(sliderAdapter, scrollThickness)
+    val decreaseEnabled = !disableArrowButtonsIfNotScrollable || (isScrollable && adapter.canScrollBackward)
+    val increaseEnabled = !disableArrowButtonsIfNotScrollable || (isScrollable && adapter.canScrollForward)
 
     Layout(
         modifier = modifier
@@ -569,339 +667,359 @@ private fun Scrollbar(
                 Win9xTheme.colorScheme.buttonFace,
                 Win9xTheme.colorScheme.buttonHighlight,
             )
-            .then(
-                if(scroller.trackPressed) Modifier.background(Color.Black.copy(alpha = 0.4f))
-                else Modifier
-            )
-            .scrollOnPressTrack(isVertical, scroller),
-        content = {
-            // decrease button
-            Button(
-                onClick = { scope.launch { adapter.scrollBy(-10f) } },
-                borders = innerButtonBorders(),
-                enabled = !disableArrowButtonsIfNotScrollable || adapter.canScrollBackward,
-                modifier = Modifier.focusProperties { canFocus = false },
-            ) {
-                val image = if (disableArrowButtonsIfNotScrollable && !adapter.canScrollBackward) {
-                    rememberVectorPainter(Icons.ArrowDownDisabled)
-                } else {
-                    rememberVectorPainter(Icons.ArrowDown)
+            .drawBehind {
+                if (pressedShaftDirection != 0 && showThumb) {
+                    val thumbRange = thumbPixelRange(sliderAdapter, scrollThickness)
+                    val trackStart = scrollThickness.toFloat()
+                    val trackEnd = (if (isVertical) size.height else size.width) - scrollThickness.toFloat()
+                    val overlayColor = Color.Black.copy(alpha = 0.4f)
+                    if (pressedShaftDirection < 0) {
+                        val segmentEnd = thumbRange.first.toFloat().coerceAtLeast(trackStart)
+                        if (segmentEnd > trackStart) {
+                            if (isVertical) {
+                                drawRect(
+                                    color = overlayColor,
+                                    topLeft = Offset(0f, trackStart),
+                                    size = Size(size.width, segmentEnd - trackStart),
+                                )
+                            } else {
+                                drawRect(
+                                    color = overlayColor,
+                                    topLeft = Offset(trackStart, 0f),
+                                    size = Size(segmentEnd - trackStart, size.height),
+                                )
+                            }
+                        }
+                    } else {
+                        val segmentStart = (thumbRange.last + 1).toFloat().coerceAtMost(trackEnd)
+                        if (trackEnd > segmentStart) {
+                            if (isVertical) {
+                                drawRect(
+                                    color = overlayColor,
+                                    topLeft = Offset(0f, segmentStart),
+                                    size = Size(size.width, trackEnd - segmentStart),
+                                )
+                            } else {
+                                drawRect(
+                                    color = overlayColor,
+                                    topLeft = Offset(segmentStart, 0f),
+                                    size = Size(trackEnd - segmentStart, size.height),
+                                )
+                            }
+                        }
+                    }
                 }
-                Image(
-                    painter = image,
-                    contentDescription = "Decrease scrolling",
-                    modifier = Modifier.rotate(if (isVertical) 180f else 90f)
-                )
             }
+            .pointerInput(isVertical, scrollThickness, lineStepPx, hotZoneMarginPx) {
+                coroutineScope {
+                    val pointerScope = this
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEvent = awaitPointerEvent(PointerEventPass.Main)
+                            if (downEvent.type != PointerEventType.Press) continue
+                            val downChange = downEvent.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                            val isTouch = downEvent.changes.any { it.type == PointerType.Touch }
+                            if (!isTouch && !downEvent.buttons.isPrimaryPressed) continue
 
-            // slider
+                            val activeSlider = currentSliderAdapter
+                            if (!currentShowThumb || !activeSlider.isScrollable) continue
+
+                            val totalLength = (if (isVertical) size.height else size.width).toFloat()
+                            val trackStart = scrollThickness.toFloat()
+                            val trackEnd = (totalLength - scrollThickness).coerceAtLeast(trackStart)
+                            val downAxis = if (isVertical) downChange.position.y else downChange.position.x
+                            if (downAxis < trackStart || downAxis > trackEnd) continue
+
+                            val pointerId = downChange.id
+                            downChange.consume()
+                            val initialThumbRange = thumbPixelRange(activeSlider, scrollThickness)
+
+                            if (downAxis.roundToInt() in initialThumbRange) {
+                                // Thumb drag with hot-zone snap-back cancellation.
+                                val interaction = DragInteraction.Start()
+                                currentInteractionSource.tryEmit(interaction)
+                                dragInteraction.value = interaction
+                                activeSlider.onDragStarted()
+                                var withinHotZone = true
+
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                        val axis = if (isVertical) change.position.y else change.position.x
+                                        val cross = if (isVertical) change.position.x else change.position.y
+                                        withinHotZone = isPointerWithinThumbHotZone(
+                                            crossCoord = cross,
+                                            thicknessPx = scrollThickness.toFloat(),
+                                            hotZoneMarginPx = hotZoneMarginPx,
+                                        )
+                                        activeSlider.onDragOffsetFromStart(
+                                            axisDeltaFromStart = axis - downAxis,
+                                            withinHotZone = withinHotZone,
+                                        )
+                                        if (!change.pressed) {
+                                            change.consume()
+                                            break
+                                        }
+                                        change.consume()
+                                    }
+                                } finally {
+                                    val finish = if (withinHotZone) {
+                                        DragInteraction.Stop(interaction)
+                                    } else {
+                                        DragInteraction.Cancel(interaction)
+                                    }
+                                    currentInteractionSource.tryEmit(finish)
+                                    dragInteraction.value = null
+                                }
+                            } else {
+                                // Shaft click page-scroll with 1-line overlap and pause when pointer leaves shaft.
+                                val direction = if (downAxis < initialThumbRange.first) -1 else 1
+                                var currentPosition = downChange.position
+                                pressedShaftDirection = direction
+
+                                fun isInsideTargetSegment(): Boolean {
+                                    val slider = currentSliderAdapter
+                                    val thumbRange = thumbPixelRange(slider, scrollThickness)
+                                    return isPointerOnShaftSegment(
+                                        position = currentPosition,
+                                        isVertical = isVertical,
+                                        thicknessPx = scrollThickness.toFloat(),
+                                        trackStartPx = trackStart,
+                                        trackEndPx = trackEnd,
+                                        thumbRange = thumbRange,
+                                        expectedDirection = direction,
+                                    )
+                                }
+
+                                suspend fun performPageScroll() {
+                                    val slider = currentSliderAdapter
+                                    val pageStep = calculatePageScrollStep(
+                                        viewportSize = slider.adapter.viewportSize,
+                                        lineOverlapPx = lineStepPx.toDouble(),
+                                    )
+                                    if (pageStep > 0.0) {
+                                        val target = (slider.adapter.scrollOffset + direction * pageStep)
+                                            .coerceIn(0.0, slider.adapter.maxScrollOffset)
+                                        slider.adapter.scrollTo(target)
+                                    }
+                                }
+
+                                val repeatJob = pointerScope.launch {
+                                    performPageScroll()
+                                    if (!isInsideTargetSegment()) {
+                                        pressedShaftDirection = 0
+                                    }
+                                    delay(DelayBeforeSecondScrollOnTrackPress)
+                                    while (isActive) {
+                                        if (isInsideTargetSegment()) {
+                                            pressedShaftDirection = direction
+                                            performPageScroll()
+                                            if (!isInsideTargetSegment()) {
+                                                pressedShaftDirection = 0
+                                            }
+                                        } else {
+                                            pressedShaftDirection = 0
+                                        }
+                                        delay(DelayBetweenScrollsOnTrackPress)
+                                    }
+                                }
+
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                        currentPosition = change.position
+                                        pressedShaftDirection = if (change.pressed && isInsideTargetSegment()) {
+                                            direction
+                                        } else {
+                                            0
+                                        }
+                                        if (!change.pressed) {
+                                            change.consume()
+                                            break
+                                        }
+                                        change.consume()
+                                    }
+                                } finally {
+                                    repeatJob.cancel()
+                                    pressedShaftDirection = 0
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        content = {
+            ScrollbarArrowButton(
+                enabled = decreaseEnabled,
+                rotationDegrees = if (isVertical) 180f else 90f,
+                contentDescription = "Decrease scrolling",
+                onStep = {
+                    val delta = if (reverseLayout) lineStepPx else -lineStepPx
+                    scope.launch { adapter.scrollBy(delta) }
+                },
+            )
+
             Box(
                 modifier = Modifier
                     .background(Win9xTheme.colorScheme.buttonFace)
-                    .windowBorder()
-                    .scrollbarDrag(
-                        interactionSource = interactionSource,
-                        draggedInteraction = dragInteraction,
-                        sliderAdapter = sliderAdapter,
-                    )
+                    .windowBorder(),
             )
 
-            // increase button
-            Button(
-                onClick = { scope.launch { adapter.scrollBy(10f) } },
-                borders = innerButtonBorders(),
-                enabled = !disableArrowButtonsIfNotScrollable || adapter.canScrollForward,
-                modifier = Modifier.focusProperties { canFocus = false },
-            ) {
-                val image = if (disableArrowButtonsIfNotScrollable && !adapter.canScrollForward) {
-                    rememberVectorPainter(Icons.ArrowDownDisabled)
-                } else {
-                    rememberVectorPainter(Icons.ArrowDown)
-                }
+            ScrollbarArrowButton(
+                enabled = increaseEnabled,
+                rotationDegrees = if (isVertical) 0f else -90f,
+                contentDescription = "Increase scrolling",
+                onStep = {
+                    val delta = if (reverseLayout) -lineStepPx else lineStepPx
+                    scope.launch { adapter.scrollBy(delta) }
+                },
+            )
+        },
+        measurePolicy = measurePolicy,
+    )
+}
+
+@Composable
+private fun ScrollbarArrowButton(
+    enabled: Boolean,
+    rotationDegrees: Float,
+    contentDescription: String,
+    onStep: () -> Unit,
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val borders = innerButtonBorders()
+    val arrowPainter = rememberVectorPainter(Icons.ArrowDown)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .background(colorScheme.buttonFace)
+            .win9xBorder(if (isPressed && enabled) borders.pressed else borders.normal)
+            .focusProperties { canFocus = false }
+            .win9xAutoRepeatPress(
+                interactionSource = interactionSource,
+                enabled = enabled,
+                onStep = onStep,
+            ),
+    ) {
+        val pressOffset = if (isPressed && enabled) 1.dp else 0.dp
+        if (enabled) {
+            Image(
+                painter = arrowPainter,
+                contentDescription = contentDescription,
+                colorFilter = ColorFilter.tint(colorScheme.buttonText),
+                modifier = Modifier
+                    .offset(x = pressOffset, y = pressOffset)
+                    .rotate(rotationDegrees),
+            )
+        } else {
+            Box(contentAlignment = Alignment.Center) {
                 Image(
-                    painter = image,
-                    contentDescription = "Increase scrolling",
-                    modifier = Modifier.rotate(if (isVertical) 0f else -90f)
+                    painter = arrowPainter,
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(colorScheme.buttonHighlight),
+                    modifier = Modifier
+                        .offset { IntOffset(1.dp.roundToPx(), 1.dp.roundToPx()) }
+                        .rotate(rotationDegrees),
+                )
+                Image(
+                    painter = arrowPainter,
+                    contentDescription = contentDescription,
+                    colorFilter = ColorFilter.tint(colorScheme.grayText),
+                    modifier = Modifier.rotate(rotationDegrees),
                 )
             }
-        },
-        measurePolicy = measurePolicy
-    )
+        }
+    }
 }
 
 private fun horizontalMeasurePolicy(
     adapter: SliderAdapter,
-    setContainerSize: (Int) -> Unit,
+    setTrackLength: (Int) -> Unit,
     sliderSize: Int,
+    showThumb: Boolean,
 ) = object : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
-        constraints: Constraints
+        constraints: Constraints,
     ): MeasureResult {
-        setContainerSize(constraints.maxWidth)
-        val decreasePlaceable = measurables[0].measure(Constraints.fixed(sliderSize, sliderSize))
-        val increasePlaceable = measurables[2].measure(Constraints.fixed(sliderSize, sliderSize))
-        setContainerSize(constraints.maxWidth - decreasePlaceable.width - increasePlaceable.width)
+        val totalWidth = constraints.maxWidth.coerceAtLeast(0)
+        val buttonWidth = sliderSize.coerceAtMost(totalWidth / 2)
+        val height = constraints.constrainHeight(sliderSize)
+        val decreasePlaceable = measurables[0].measure(Constraints.fixed(buttonWidth, height))
+        val increasePlaceable = measurables[2].measure(Constraints.fixed(buttonWidth, height))
+        setTrackLength((totalWidth - decreasePlaceable.width - increasePlaceable.width).coerceAtLeast(0))
 
-        val pixelRange = thumbPixelRange(adapter, sliderSize)
-        val sliderPlaceable = measurables[1].measure(
-            Constraints.fixed(
-                pixelRange.size,
-                constraints.constrainHeight(sliderSize)
-            )
-        )
+        val pixelRange = if (showThumb) thumbPixelRange(adapter, buttonWidth) else IntRange.EMPTY
+        val sliderPlaceable = if (showThumb && pixelRange.size > 0) {
+            measurables[1].measure(Constraints.fixed(pixelRange.size, height))
+        } else {
+            null
+        }
 
-        return layout(constraints.maxWidth, sliderPlaceable.height) {
+        return layout(totalWidth, height) {
             decreasePlaceable.place(0, 0)
-            sliderPlaceable.place(pixelRange.first, 0)
-            increasePlaceable.place(constraints.maxWidth - increasePlaceable.width, 0)
+            sliderPlaceable?.place(pixelRange.first, 0)
+            increasePlaceable.place(totalWidth - increasePlaceable.width, 0)
         }
     }
 
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(
         measurables: List<IntrinsicMeasurable>,
-        width: Int
+        width: Int,
     ) = sliderSize
 }
 
 private fun verticalMeasurePolicy(
     sliderAdapter: SliderAdapter,
-    setContainerSize: (Int) -> Unit,
-    sliderSize: Int
+    setTrackLength: (Int) -> Unit,
+    sliderSize: Int,
+    showThumb: Boolean,
 ) = object : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
-        constraints: Constraints
+        constraints: Constraints,
     ): MeasureResult {
-        val decreasePlaceable = measurables[0].measure(Constraints.fixed(sliderSize, sliderSize))
-        val increasePlaceable = measurables[2].measure(Constraints.fixed(sliderSize, sliderSize))
-        setContainerSize(constraints.maxHeight - decreasePlaceable.height - increasePlaceable.height)
+        val totalHeight = constraints.maxHeight.coerceAtLeast(0)
+        val buttonHeight = sliderSize.coerceAtMost(totalHeight / 2)
+        val width = constraints.constrainWidth(sliderSize)
+        val decreasePlaceable = measurables[0].measure(Constraints.fixed(width, buttonHeight))
+        val increasePlaceable = measurables[2].measure(Constraints.fixed(width, buttonHeight))
+        setTrackLength((totalHeight - decreasePlaceable.height - increasePlaceable.height).coerceAtLeast(0))
 
-        val pixelRange = thumbPixelRange(sliderAdapter, sliderSize)
-        val placeable = measurables[1].measure(
-            Constraints.fixed(
-                constraints.constrainWidth(sliderSize),
-                pixelRange.size
-            )
-        )
+        val pixelRange = if (showThumb) thumbPixelRange(sliderAdapter, buttonHeight) else IntRange.EMPTY
+        val sliderPlaceable = if (showThumb && pixelRange.size > 0) {
+            measurables[1].measure(Constraints.fixed(width, pixelRange.size))
+        } else {
+            null
+        }
 
-        return layout(placeable.width, constraints.maxHeight) {
+        return layout(width, totalHeight) {
             decreasePlaceable.place(0, 0)
-            placeable.place(0, pixelRange.first)
-            increasePlaceable.place(0, constraints.maxHeight - increasePlaceable.height)
+            sliderPlaceable?.place(0, pixelRange.first)
+            increasePlaceable.place(0, totalHeight - increasePlaceable.height)
         }
     }
 
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(
         measurables: List<IntrinsicMeasurable>,
-        height: Int
+        height: Int,
     ) = sliderSize
 }
 
-private val IntRange.size get() = last + 1 - first
+private val IntRange.size get() = if (isEmpty()) 0 else last + 1 - first
 
 private fun thumbPixelRange(sliderAdapter: SliderAdapter, sliderSize: Int): IntRange {
+    val length = sliderAdapter.thumbSize.roundToInt()
+    if (length <= 0) return IntRange.EMPTY
     val start = sliderAdapter.position.roundToInt() + sliderSize
-    val endExclusive = start + sliderAdapter.thumbSize.roundToInt()
+    val endExclusive = start + length
 
     return start until endExclusive
-}
-
-private fun Modifier.scrollbarDrag(
-    interactionSource: MutableInteractionSource,
-    draggedInteraction: MutableState<DragInteraction.Start?>,
-    sliderAdapter: SliderAdapter,
-): Modifier = composed {
-    val currentInteractionSource by rememberUpdatedState(interactionSource)
-    val currentDraggedInteraction by rememberUpdatedState(draggedInteraction)
-    val currentSliderAdapter by rememberUpdatedState(sliderAdapter)
-
-    pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val interaction = DragInteraction.Start()
-            currentInteractionSource.tryEmit(interaction)
-            currentDraggedInteraction.value = interaction
-            currentSliderAdapter.onDragStarted()
-            val isSuccess = drag(down.id) { change ->
-                currentSliderAdapter.onDragDelta(change.positionChange())
-                change.consume()
-            }
-            val finishInteraction = if (isSuccess) {
-                DragInteraction.Stop(interaction)
-            } else {
-                DragInteraction.Cancel(interaction)
-            }
-            currentInteractionSource.tryEmit(finishInteraction)
-            currentDraggedInteraction.value = null
-        }
-    }
-}
-
-private fun Modifier.scrollOnPressTrack(
-    isVertical: Boolean,
-    scroller: Scroller,
-) = pointerInput(scroller) {
-    detectScrollViaTrackGestures(
-        isVertical = isVertical,
-        scroller = scroller
-    )
-}
-
-@Composable
-private fun rememberScroller(
-    sliderAdapter: SliderAdapter,
-    sliderSize: Int,
-): Scroller {
-    val coroutineScope = rememberCoroutineScope()
-    return remember(sliderAdapter, coroutineScope) {
-        Scroller(coroutineScope, sliderAdapter, sliderSize)
-    }
-}
-
-private class Scroller(
-    private val coroutineScope: CoroutineScope,
-    private val sliderAdapter: SliderAdapter,
-    private val sliderSize: Int
-) {
-
-    /**
-     * The current direction of scroll (1: down/right, -1: up/left, 0: not scrolling)
-     */
-    private var direction = 0
-
-    /**
-     * The currently pressed location (in pixels) on the scrollable axis.
-     */
-    private var offset: Float? = null
-
-    /**
-     * The job that keeps scrolling while the track is pressed.
-     */
-    private var job: Job? = null
-
-    var trackPressed by mutableStateOf(false)
-
-    /**
-     * Calculates the direction of scrolling towards the given offset (in pixels).
-     */
-    private fun directionOfScrollTowards(offset: Float): Int {
-        val pixelRange = thumbPixelRange(sliderAdapter, sliderSize)
-        return when {
-            offset < pixelRange.first -> -1
-            offset > pixelRange.last -> 1
-            else -> 0
-        }
-    }
-
-    /**
-     * Scrolls once towards the current offset, if it matches the direction of the current gesture.
-     */
-    private suspend fun scrollTowardsCurrentOffset() {
-        offset?.let {
-            val currentDirection = directionOfScrollTowards(it)
-            if (currentDirection != direction) return
-            with(sliderAdapter.adapter) {
-                scrollTo(scrollOffset + currentDirection * viewportSize)
-            }
-        }
-    }
-
-    /**
-     * Starts the job that scrolls continuously towards the current offset.
-     */
-    private fun startScrolling() {
-        job?.cancel()
-        job = coroutineScope.launch {
-            scrollTowardsCurrentOffset()
-            delay(DelayBeforeSecondScrollOnTrackPress)
-            while (true) {
-                scrollTowardsCurrentOffset()
-                delay(DelayBetweenScrollsOnTrackPress)
-            }
-        }
-    }
-
-    private fun offsetIsOnThumb(offset: Float): Boolean {
-        val pixelRange = thumbPixelRange(sliderAdapter, sliderSize)
-        return offset.roundToInt() in pixelRange
-    }
-
-    /**
-     * Invoked on the first press for a gesture.
-     */
-    fun onPress(offset: Float) {
-        this.offset = offset
-        this.direction = directionOfScrollTowards(offset)
-
-        if (direction != 0) {
-            if (!offsetIsOnThumb(offset)) trackPressed = true
-            startScrolling()
-        }
-    }
-
-    /**
-     * Invoked when the pointer moves while pressed during the gesture.
-     */
-    fun onMovePressed(offset: Float) {
-        this.offset = offset
-    }
-
-    /**
-     * Cleans up when the gesture finishes.
-     */
-    private fun cleanupAfterGesture() {
-        job?.cancel()
-        direction = 0
-        offset = null
-        trackPressed = false
-    }
-
-    /**
-     * Invoked when the button is released.
-     */
-    fun onRelease() {
-        cleanupAfterGesture()
-    }
-
-    /**
-     * Invoked when the gesture is cancelled.
-     */
-    fun onGestureCancelled() {
-        cleanupAfterGesture()
-        // Maybe revert to the initial position?
-    }
-
-}
-
-/**
- * Detects the pointer events relevant for the "scroll by pressing on the track outside the thumb"
- * gesture and calls the corresponding methods in the [scroller].
- */
-private suspend fun PointerInputScope.detectScrollViaTrackGestures(
-    isVertical: Boolean,
-    scroller: Scroller,
-) {
-    fun Offset.onScrollAxis() = if (isVertical) y else x
-
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        scroller.onPress(down.position.onScrollAxis())
-
-        while (true) {
-            val drag = if (isVertical) awaitVerticalDragOrCancellation(down.id)
-            else awaitHorizontalDragOrCancellation(down.id)
-
-            if (drag == null) {
-                scroller.onGestureCancelled()
-                break
-            } else if (!drag.pressed) {
-                scroller.onRelease()
-                break
-            } else
-                scroller.onMovePressed(drag.position.onScrollAxis())
-        }
-    }
 }
 
 /**
