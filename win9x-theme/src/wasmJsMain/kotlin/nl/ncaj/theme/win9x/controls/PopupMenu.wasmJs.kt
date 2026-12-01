@@ -1,10 +1,8 @@
 package nl.ncaj.theme.win9x.controls
 
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -15,6 +13,8 @@ import nl.ncaj.theme.win9x.ClampedContextMenuPositionProvider
 actual fun PopupMenu(
     offset: IntOffset,
     onDismissRequested: () -> Unit,
+    menuState: MenuState,
+    onMenuBarNavigate: ((Int) -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     val positionProvider = remember(offset) { ClampedContextMenuPositionProvider(offset) }
@@ -23,13 +23,16 @@ actual fun PopupMenu(
         onDismissRequest = onDismissRequested,
         content = {
             Menu(
-                modifier = Modifier.clickable { onDismissRequested() },
-                content = menu
+                state = menuState,
+                onDismissRequested = onDismissRequested,
+                onMenuBarNavigate = onMenuBarNavigate,
+                requestFocusOnAppear = true,
+                content = menu,
             )
         },
         properties = PopupProperties(
             focusable = true,
-            usePlatformDefaultWidth = false
-        )
+            usePlatformDefaultWidth = false,
+        ),
     )
 }

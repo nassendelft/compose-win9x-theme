@@ -97,6 +97,8 @@ fun Window(
     var windowMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     var barHeightPx by remember { mutableIntStateOf(0) }
     var barHeight by remember { mutableStateOf(18.dp) }
+    var altPressedAlone by remember { mutableStateOf(false) }
+    val menuBarHostController = remember { MenuBarHostController() }
 
     val dragWindowState = remember {
         WindowState(
@@ -144,6 +146,21 @@ fun Window(
     }
 
     fun handlePreviewKeyEvent(event: KeyEvent): Boolean {
+        val isAltKey = event.key == Key.AltLeft || event.key == Key.AltRight
+        if (isAltKey) {
+            if (event.type == KeyEventType.KeyDown) {
+                altPressedAlone = true
+            } else if (event.type == KeyEventType.KeyUp && altPressedAlone) {
+                altPressedAlone = false
+                if (dragMode == null && !showWindowMenu && menuBarHostController.toggleMenuBar()) {
+                    return true
+                }
+            }
+            return false
+        }
+        if (event.type == KeyEventType.KeyDown) {
+            altPressedAlone = false
+        }
         if (event.type != KeyEventType.KeyDown) return false
 
         val activeDragMode = dragMode
@@ -324,7 +341,10 @@ fun Window(
             null
         }
 
-        CompositionLocalProvider(LocalAwtWindow provides window) {
+        CompositionLocalProvider(
+            LocalAwtWindow provides window,
+            LocalMenuBarHostController provides menuBarHostController,
+        ) {
             Window(
                 modifier = modifier.windowResizeHandle(
                     enabled = effectiveResizable,

@@ -142,73 +142,93 @@ private data object MenuId3
 
 @Composable
 private fun MenuButtonExample() {
-    MenuButton(label = { Text("Menu") }) { state ->
-        var optionChecked by remember { mutableStateOf(true) }
-        var boxChecked by remember { mutableStateOf(true) }
-        val selected = state.selectedItem
+    var optionChecked by remember { mutableStateOf(true) }
+    var boxChecked by remember { mutableStateOf(true) }
 
-        MenuItemLabel(
-            label = "Command",
-            modifier = Modifier.menuItem(key = 0),
-            selected = selected == 0,
-            onClick = {}
-        )
-        MenuItemOptionButton(
-            label = "Option button",
-            modifier = Modifier.menuItem(key = 1),
-            selected = selected == 1,
-            checked = optionChecked,
-            onCheckChanged = { optionChecked = it },
-        )
-        MenuItemCascade(
-            label = "Sub menu1",
-            modifier = Modifier.menuItem(key = 2, cascadeMenuId = MenuId1),
-            selected = state.visibleMenus.contains(MenuId1) || selected == 2,
-        )
-        MenuItemCheckBox(
-            label = "Checkbox",
-            modifier = Modifier.menuItem(key = 3),
-            selected = selected == 3,
-            checked = boxChecked,
-            onCheckChanged = { boxChecked = it },
-        )
-        MenuItemCascade(
-            label = "Sub menu2",
-            modifier = Modifier.menuItem(key = 4, cascadeMenuId = MenuId2),
-            selected = state.visibleMenus.contains(MenuId2) || selected == 4,
-        )
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        MenuButton(label = { Text("Menu") }) { state ->
+            val selected = state.selectedItem
 
-        cascadeMenu(MenuId1) {
             MenuItemLabel(
-                label = "Sub command 1",
-                modifier = Modifier.menuItem(key = 5),
-                selected = selected == 5,
+                label = "Default",
+                isDefault = true,
+                shortcut = "Ctrl+D",
+                mnemonic = 'D',
+                modifier = Modifier.menuItem(key = 0),
+                selected = selected == 0,
                 onClick = {},
             )
+            MenuItemOptionButton(
+                label = "Option button",
+                mnemonic = 'O',
+                shortcut = "Ctrl+O",
+                modifier = Modifier.menuItem(key = 1),
+                selected = selected == 1,
+                checked = optionChecked,
+                onCheckChanged = { optionChecked = it },
+            )
             MenuItemCascade(
-                label = "Sub menu3",
-                modifier = Modifier.menuItem(key = 6, cascadeMenuId = MenuId3),
-                selected = state.visibleMenus.contains(MenuId3) || selected == 6,
+                label = "Sub menu 1",
+                mnemonic = '1',
+                modifier = Modifier.menuItem(key = 2, cascadeMenuId = MenuId1),
+                selected = state.visibleMenus.contains(MenuId1) || selected == 2,
+            )
+            MenuItemCheckBox(
+                label = "Checkbox",
+                mnemonic = 'C',
+                modifier = Modifier.menuItem(key = 3),
+                selected = selected == 3,
+                checked = boxChecked,
+                onCheckChanged = { boxChecked = it },
+            )
+            MenuItemLabel(
+                label = "Unavailable",
+                enabled = false,
+                modifier = Modifier.menuItem(key = 9, enabled = false),
+                selected = selected == 9,
+                onClick = {},
+            )
+            MenuItemDivider()
+            MenuItemCascade(
+                label = "Sub menu 2",
+                mnemonic = '2',
+                modifier = Modifier.menuItem(key = 4, cascadeMenuId = MenuId2),
+                selected = state.visibleMenus.contains(MenuId2) || selected == 4,
             )
 
-            cascadeMenu(MenuId3) {
+            cascadeMenu(MenuId1) {
                 MenuItemLabel(
-                    label = "Sub command 3",
-                    modifier = Modifier.menuItem(key = 8),
-                    selected = selected == 8,
+                    label = "Sub command 1",
+                    modifier = Modifier.menuItem(key = 5),
+                    selected = selected == 5,
+                    onClick = {},
+                )
+                MenuItemCascade(
+                    label = "Sub menu 3",
+                    modifier = Modifier.menuItem(key = 6, cascadeMenuId = MenuId3),
+                    selected = state.visibleMenus.contains(MenuId3) || selected == 6,
+                )
+
+                cascadeMenu(MenuId3) {
+                    MenuItemLabel(
+                        label = "Sub command 3",
+                        modifier = Modifier.menuItem(key = 8),
+                        selected = selected == 8,
+                        onClick = {},
+                    )
+                }
+            }
+
+            cascadeMenu(MenuId2) {
+                MenuItemLabel(
+                    label = "Sub command 2",
+                    modifier = Modifier.menuItem(key = 7),
+                    selected = selected == 7,
                     onClick = {},
                 )
             }
         }
-
-        cascadeMenu(MenuId2) {
-            MenuItemLabel(
-                label = "Sub command 2",
-                modifier = Modifier.menuItem(key = 7),
-                selected = selected == 7,
-                onClick = {},
-            )
-        }
+        MenuButton(label = { Text("Disabled") }, enabled = false)
     }
 }
 

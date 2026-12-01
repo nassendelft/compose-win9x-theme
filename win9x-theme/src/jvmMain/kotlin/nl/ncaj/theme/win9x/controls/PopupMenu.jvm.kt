@@ -1,6 +1,5 @@
 package nl.ncaj.theme.win9x.controls
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,10 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.SwingDialog
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,10 +38,13 @@ import kotlin.math.roundToInt
 actual fun PopupMenu(
     offset: IntOffset,
     onDismissRequested: () -> Unit,
+    menuState: MenuState,
+    onMenuBarNavigate: ((Int) -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     val density = LocalDensity.current
     val currentOnDismissRequested by rememberUpdatedState(onDismissRequested)
+    val currentOnMenuBarNavigate by rememberUpdatedState(onMenuBarNavigate)
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
         providedWindow
@@ -92,12 +90,11 @@ actual fun PopupMenu(
     SwingDialog(
         visible = true,
         onPreviewKeyEvent = { event ->
-            if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                currentOnDismissRequested()
-                true
-            } else {
-                false
-            }
+            menuState.handleKeyEvent(
+                event = event,
+                onDismissRequested = currentOnDismissRequested,
+                onMenuBarNavigate = currentOnMenuBarNavigate,
+            )
         },
         create = {
             ComposeDialog(
@@ -158,8 +155,10 @@ actual fun PopupMenu(
         Menu(
             modifier = Modifier
                 .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                .onSizeChanged { measuredContentSize = it }
-                .clickable { currentOnDismissRequested() },
+                .onSizeChanged { measuredContentSize = it },
+            state = menuState,
+            onDismissRequested = currentOnDismissRequested,
+            onMenuBarNavigate = currentOnMenuBarNavigate,
             content = menu,
         )
     }

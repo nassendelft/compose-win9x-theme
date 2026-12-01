@@ -1,66 +1,382 @@
 package nl.ncaj.theme.win9x.controls
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.LayoutScopeMarker
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.RegisterMnemonic
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
+import kotlin.math.roundToInt
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
+internal const val MenuDismissReopenGuardMillis: Long = 200L
 
-class MenuBarScope internal constructor(
-    private val positions: MutableMap<Any, Float>,
-    private val onToggleMenu: (Any) -> Unit,
-    rowScope: RowScope
-) : RowScope by rowScope {
-    fun Modifier.menuBarItem(
-        key: Any,
-        selected: Boolean,
-        onSelectionChanged: (Boolean) -> Unit,
-        interactionSource: MutableInteractionSource? = null,
-        enabled: Boolean = true,
-        onClick: () -> Unit = {},
-    ) = this then Modifier
-        .focusProperties { canFocus = false }
-        .onGloballyPositioned { positions[key] = it.positionInParent().x }
-        .clickable(enabled = enabled, interactionSource = interactionSource, indication = null) {
-            onToggleMenu(key)
-            onClick()
+internal class MenuBarHostController {
+    private val toggleHandlers = mutableStateListOf<() -> Boolean>()
+
+    fun register(handler: () -> Boolean): () -> Unit {
+        toggleHandlers.add(handler)
+        return { toggleHandlers.remove(handler) }
+    }
+
+    fun toggleMenuBar(): Boolean = toggleHandlers.lastOrNull()?.invoke() ?: false
+}
+
+internal val LocalMenuBarHostController = staticCompositionLocalOf<MenuBarHostController?> { null }
+
+internal fun nextEnabledMenuBarTitleIndex(
+    enabledIndices: List<Int>,
+    currentIndex: Int?,
+    delta: Int,
+): Int? {
+    if (enabledIndices.isEmpty()) return null
+    val position = enabledIndices.indexOf(currentIndex)
+    if (position == -1) {
+        return if (delta >= 0) enabledIndices.first() else enabledIndices.last()
+    }
+    return enabledIndices[(position + delta).mod(enabledIndices.size)]
+}
+
+internal data class MenuBarEntry(
+    val title: String,
+    val mnemonic: Char? = null,
+    val enabled: Boolean = true,
+    val content: @Composable MenuScope.(MenuState) -> Unit,
+)
+
+@Stable
+class MenuBarState {
+    var activeIndex by mutableStateOf<Int?>(null)
+        internal set
+
+    var isMenuOpen by mutableStateOf(false)
+        internal set
+
+    private var lastDismissMark: TimeMark? = null
+    private var lastDismissedIndex: Int? = null
+
+    fun openMenu(index: Int) {
+        activeIndex = index
+        isMenuOpen = true
+        lastDismissMark = null
+        lastDismissedIndex = null
+    }
+
+    fun enterMenuBarMode(index: Int) {
+        activeIndex = index
+        isMenuOpen = false
+    }
+
+    fun closeMenu(recordDismiss: Boolean = false) {
+        if (recordDismiss && isMenuOpen) {
+            lastDismissMark = TimeSource.Monotonic.markNow()
+            lastDismissedIndex = activeIndex
         }
-        .selectionBackground(selected)
-        .padding(horizontal = 4.dp, vertical = 2.dp)
-        .onHover(enabled, onSelectionChanged)
+        isMenuOpen = false
+        activeIndex = null
+    }
+
+    internal fun wasJustDismissed(index: Int): Boolean {
+        val mark = lastDismissMark ?: return false
+        return lastDismissedIndex == index &&
+            mark.elapsedNow().inWholeMilliseconds <= MenuDismissReopenGuardMillis
+    }
+
+    internal fun toggleMenuBarMode(enabledIndices: List<Int>): Boolean {
+        if (enabledIndices.isEmpty()) return false
+        if (activeIndex != null) {
+            closeMenu()
+        } else {
+            enterMenuBarMode(enabledIndices.first())
+        }
+        return true
+    }
+
+    internal fun navigateTitle(
+        enabledIndices: List<Int>,
+        delta: Int,
+        openDropdown: Boolean,
+    ): Boolean {
+        val next = nextEnabledMenuBarTitleIndex(enabledIndices, activeIndex, delta) ?: return false
+        activeIndex = next
+        isMenuOpen = openDropdown
+        return true
+    }
+}
+
+@Composable
+fun rememberMenuBarState(): MenuBarState = remember { MenuBarState() }
+
+@LayoutScopeMarker
+class MenuBarScope internal constructor() {
+    internal val entries = mutableListOf<MenuBarEntry>()
+
+    fun menu(
+        title: String,
+        mnemonic: Char? = null,
+        enabled: Boolean = true,
+        content: @Composable MenuScope.(MenuState) -> Unit,
+    ) {
+        entries.add(
+            MenuBarEntry(
+                title = title,
+                mnemonic = mnemonic,
+                enabled = enabled,
+                content = content,
+            )
+        )
+    }
 }
 
 @Composable
 fun MenuBar(
-    selectedMenu: Any?,
-    onMenuSelected: (Any?) -> Unit,
     modifier: Modifier = Modifier,
-    menu: @Composable MenuScope.(MenuState) -> Unit,
-    content: @Composable MenuBarScope.(MenuState) -> Unit,
+    state: MenuBarState = rememberMenuBarState(),
+    content: MenuBarScope.() -> Unit,
 ) {
-    val state = remember(menu) { MenuState() }
-    val positions = remember { mutableMapOf<Any, Float>() }
-    val onToggleMenu: (Any) -> Unit = { onMenuSelected(if (selectedMenu == null) it else null) }
+    val scope = MenuBarScope().apply(content)
+    val entries = scope.entries.toList()
+    val enabledIndices = entries.mapIndexedNotNull { index, entry -> if (entry.enabled) index else null }
+    val currentEnabledIndices by rememberUpdatedState(enabledIndices)
+    val currentEntries by rememberUpdatedState(entries)
 
-    Column(modifier) {
-        Row { MenuBarScope(positions, onToggleMenu, this).apply { content(state) } }
-        selectedMenu?.let { menuKey ->
-            Box { // box is needed to get PopupMenu aligned properly
+    val titleBounds = remember { mutableMapOf<Int, Rect>() }
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val focusRequester = remember { FocusRequester() }
+    val activeMenuState = remember(state.activeIndex) { MenuState() }
+    val hostController = LocalMenuBarHostController.current
+
+    if (hostController != null) {
+        DisposableEffect(hostController, state) {
+            val unregister = hostController.register {
+                state.toggleMenuBarMode(currentEnabledIndices)
+            }
+            onDispose(unregister)
+        }
+    }
+
+    entries.forEachIndexed { index, entry ->
+        RegisterMnemonic(mnemonic = entry.mnemonic, enabled = entry.enabled) {
+            state.openMenu(index)
+        }
+    }
+
+    LaunchedEffect(state.activeIndex, state.isMenuOpen) {
+        if (state.activeIndex != null && !state.isMenuOpen) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    fun handleMenuBarKeyEvent(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        val currentIndex = state.activeIndex ?: return false
+        if (state.isMenuOpen) return false
+
+        return when (event.key) {
+            Key.DirectionLeft -> state.navigateTitle(currentEnabledIndices, delta = -1, openDropdown = false)
+            Key.DirectionRight -> state.navigateTitle(currentEnabledIndices, delta = 1, openDropdown = false)
+            Key.DirectionDown, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                state.openMenu(currentIndex)
+                true
+            }
+
+            Key.Escape -> {
+                state.closeMenu()
+                true
+            }
+
+            else -> {
+                val codePoint = event.utf16CodePoint
+                if (codePoint > 0) {
+                    val typed = codePoint.toChar()
+                    val matchedIndex = currentEntries.indexOfFirst { entry ->
+                        entry.enabled && entry.mnemonic != null && entry.mnemonic.equals(typed, ignoreCase = true)
+                    }
+                    if (matchedIndex != -1) {
+                        state.openMenu(matchedIndex)
+                        return true
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester)
+            .focusable(enabled = state.activeIndex != null && !state.isMenuOpen)
+            .onPreviewKeyEvent(::handleMenuBarKeyEvent),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onPlaced { barHeightPx = it.size.height }
+                .pointerInput(state) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEvent = awaitPointerEvent(PointerEventPass.Main)
+                            if (downEvent.type != PointerEventType.Press) continue
+                            val downChange = downEvent.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                            val isTouch = downEvent.changes.any { it.type == PointerType.Touch }
+                            if (!isTouch && !downEvent.buttons.isPrimaryPressed) continue
+
+                            val hitIndex = findHitMenuTitleIndex(
+                                position = downChange.position,
+                                titleBounds = titleBounds,
+                                entries = currentEntries,
+                            ) ?: continue
+
+                            downChange.consume()
+                            val pointerId = downChange.id
+
+                            if ((state.isMenuOpen && state.activeIndex == hitIndex) || state.wasJustDismissed(hitIndex)) {
+                                state.closeMenu()
+                                continue
+                            }
+
+                            state.openMenu(hitIndex)
+                            var draggedIntoMenu = false
+                            var lastMenuPos: Offset? = null
+
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                val pos = change.position
+
+                                val hoveredTitle = findHitMenuTitleIndex(
+                                    position = pos,
+                                    titleBounds = titleBounds,
+                                    entries = currentEntries,
+                                )
+
+                                if (hoveredTitle != null && hoveredTitle != state.activeIndex) {
+                                    state.openMenu(hoveredTitle)
+                                    draggedIntoMenu = false
+                                    lastMenuPos = null
+                                } else if (pos.y > barHeightPx.toFloat()) {
+                                    val openIdx = state.activeIndex
+                                    val titleLeft = openIdx?.let { titleBounds[it]?.left } ?: 0f
+                                    val posInMenu = Offset(pos.x - titleLeft, pos.y - barHeightPx.toFloat())
+                                    draggedIntoMenu = true
+                                    lastMenuPos = posInMenu
+                                    activeMenuState.hitTestAndHover(posInMenu)
+                                }
+
+                                change.consume()
+                                if (!change.pressed) {
+                                    if (draggedIntoMenu && lastMenuPos != null) {
+                                        val activated = activeMenuState.activateAtPosition(lastMenuPos)
+                                        if (!activated && activeMenuState.visibleMenus.isEmpty()) {
+                                            state.closeMenu()
+                                        }
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            entries.forEachIndexed { index, entry ->
+                val isTitleSelected = state.activeIndex == index
+                Box(
+                    modifier = Modifier
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInParent()
+                            titleBounds[index] = Rect(
+                                left = pos.x,
+                                top = pos.y,
+                                right = pos.x + coords.size.width.toFloat(),
+                                bottom = pos.y + coords.size.height.toFloat(),
+                            )
+                        }
+                        .selectionBackground(isTitleSelected)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .onHover(entry.enabled) { hovered ->
+                            // Do not highlight titles on passive hover while closed;
+                            // switch menus on hover only when a menu on the bar is already open.
+                            if (hovered && state.isMenuOpen && state.activeIndex != index) {
+                                state.openMenu(index)
+                            }
+                        },
+                ) {
+                    Text(
+                        text = entry.title,
+                        enabled = entry.enabled,
+                        selected = isTitleSelected,
+                        mnemonic = entry.mnemonic,
+                    )
+                }
+            }
+        }
+
+        val openIndex = state.activeIndex
+        if (state.isMenuOpen && openIndex != null && openIndex in entries.indices) {
+            val openEntry = entries[openIndex]
+            val offsetX = (titleBounds[openIndex]?.left ?: 0f).roundToInt()
+            Box {
                 PopupMenu(
-                    offset = IntOffset(positions[menuKey]!!.toInt(), 0),
-                    onDismissRequested = { onMenuSelected(null) },
-                    menu = menu,
+                    offset = IntOffset(offsetX, 0),
+                    onDismissRequested = { state.closeMenu(recordDismiss = true) },
+                    menuState = activeMenuState,
+                    onMenuBarNavigate = { delta ->
+                        state.navigateTitle(currentEnabledIndices, delta = delta, openDropdown = true)
+                    },
+                    menu = openEntry.content,
                 )
             }
         }
     }
 }
+
+private fun findHitMenuTitleIndex(
+    position: Offset,
+    titleBounds: Map<Int, Rect>,
+    entries: List<MenuBarEntry>,
+): Int? = titleBounds.entries
+    .firstOrNull { (index, rect) ->
+        index in entries.indices && entries[index].enabled && rect.contains(position)
+    }?.key
