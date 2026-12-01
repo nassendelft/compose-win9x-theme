@@ -3,6 +3,7 @@ package nl.ncaj.theme.win9x
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -276,8 +277,31 @@ private fun TextBoxExample() {
 
 @Composable
 private fun SliderExample() {
-    var step by remember { mutableIntStateOf(0) }
-    Slider(step = step, steps = 4, onStep = { step = it })
+    var horizontalStep by remember { mutableIntStateOf(1) }
+    var bothTicksStep by remember { mutableIntStateOf(2) }
+    var verticalStep by remember { mutableIntStateOf(3) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Slider(step = horizontalStep, steps = 5, onStep = { horizontalStep = it })
+            Slider(
+                step = bothTicksStep,
+                steps = 5,
+                onStep = { bothTicksStep = it },
+                tickPlacement = SliderTickPlacement.Both,
+            )
+            Slider(step = 2, steps = 5, onStep = {}, enabled = false)
+        }
+        Slider(
+            step = verticalStep,
+            steps = 5,
+            onStep = { verticalStep = it },
+            orientation = Orientation.Vertical,
+            modifier = Modifier.height(100.dp),
+        )
+    }
 }
 
 @Composable
