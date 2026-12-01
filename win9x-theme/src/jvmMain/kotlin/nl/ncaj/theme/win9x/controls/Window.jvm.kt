@@ -1,411 +1,769 @@
 package nl.ncaj.theme.win9x.controls
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawDashFocus
-import nl.ncaj.theme.win9x.vector.*
+import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Cursor
-import java.awt.Window as AwtWindow
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import java.awt.Window as AwtWindow
 
 internal val LocalAwtWindow = staticCompositionLocalOf<AwtWindow?> { null }
+
+private enum class WindowDragMode {
+    PointerMove,
+    PointerResize,
+    KeyboardMove,
+    KeyboardResize,
+}
 
 @Composable
 fun Window(
     title: String,
     onCloseRequested: () -> Unit,
     modifier: Modifier = Modifier,
+    style: WindowStyle = WindowStyle.Primary,
     closeEnabled: Boolean = true,
-    maximizable: Boolean = true,
-    minimizable: Boolean = true,
-    resizable: Boolean = true,
+    maximizable: Boolean = style == WindowStyle.Primary,
+    minimizable: Boolean = style == WindowStyle.Primary,
+    resizable: Boolean = style == WindowStyle.Primary,
+    showSizeGrip: Boolean = resizable && style != WindowStyle.Palette,
     windowState: WindowState = rememberWindowState(),
+    onHelpRequested: (() -> Unit)? = null,
     icon: @Composable (() -> Unit)? = null,
     menuBar: @Composable (() -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    var updatingWindow by remember { mutableStateOf(false) }
+    var dragMode by remember { mutableStateOf<WindowDragMode?>(null) }
+    var keyboardResizeEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
+    var initialDragBounds by remember { mutableStateOf<WindowBounds?>(null) }
+    var dragCancelled by remember { mutableStateOf(false) }
+
+    var showWindowMenu by remember { mutableStateOf(false) }
+    var windowMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    var barHeight by remember { mutableStateOf(18.dp) }
+
     val dragWindowState = remember {
         WindowState(
             placement = WindowPlacement.Floating,
             isMinimized = false,
             position = windowState.position,
-            size = windowState.size
+            size = windowState.size,
         )
     }
 
-    var barHeight by remember { mutableStateOf(0.dp) }
+    val effectiveMaximizable = style == WindowStyle.Primary && maximizable
+    val effectiveMinimizable = style == WindowStyle.Primary && minimizable
+    val effectiveResizable = resizable && windowState.placement != WindowPlacement.Maximized
+    val minSize = DpSize(100.dp, barHeight + (Win9xTheme.borderWidthDp * 2) + 40.dp)
+
+    fun syncOutlineToBounds(bounds: WindowBounds) {
+        dragWindowState.position = WindowPosition.Absolute(bounds.x, bounds.y)
+        dragWindowState.size = DpSize(bounds.width, bounds.height)
+    }
+
+    fun applyBoundsToWindow(bounds: WindowBounds) {
+        windowState.position = WindowPosition.Absolute(bounds.x, bounds.y)
+        windowState.size = DpSize(bounds.width, bounds.height)
+    }
+
+    fun cancelDrag() {
+        initialDragBounds?.let(::syncOutlineToBounds)
+        dragCancelled = true
+        dragMode = null
+        keyboardResizeEdge = null
+        initialDragBounds = null
+    }
+
+    fun commitKeyboardDrag() {
+        val currentBounds = WindowBounds(
+            x = dragWindowState.position.x,
+            y = dragWindowState.position.y,
+            width = dragWindowState.size.width,
+            height = dragWindowState.size.height,
+        )
+        applyBoundsToWindow(currentBounds)
+        dragMode = null
+        keyboardResizeEdge = null
+        initialDragBounds = null
+    }
+
+    fun handlePreviewKeyEvent(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+
+        val activeDragMode = dragMode
+        if (activeDragMode != null) {
+            if (event.key == Key.Escape) {
+                cancelDrag()
+                return true
+            }
+            if (activeDragMode == WindowDragMode.KeyboardMove || activeDragMode == WindowDragMode.KeyboardResize) {
+                if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                    commitKeyboardDrag()
+                    return true
+                }
+                val step = if (event.isCtrlPressed) 1.dp else 8.dp
+                val currentBounds = WindowBounds(
+                    x = dragWindowState.position.x,
+                    y = dragWindowState.position.y,
+                    width = dragWindowState.size.width,
+                    height = dragWindowState.size.height,
+                )
+                if (activeDragMode == WindowDragMode.KeyboardMove) {
+                    val moved = when (event.key) {
+                        Key.DirectionLeft -> moveWindowBounds(currentBounds, -step, 0.dp)
+                        Key.DirectionRight -> moveWindowBounds(currentBounds, step, 0.dp)
+                        Key.DirectionUp -> moveWindowBounds(currentBounds, 0.dp, -step)
+                        Key.DirectionDown -> moveWindowBounds(currentBounds, 0.dp, step)
+                        else -> return false
+                    }
+                    syncOutlineToBounds(moved)
+                    return true
+                } else {
+                    val direction = when (event.key) {
+                        Key.DirectionLeft -> WindowResizeEdge.West
+                        Key.DirectionRight -> WindowResizeEdge.East
+                        Key.DirectionUp -> WindowResizeEdge.North
+                        Key.DirectionDown -> WindowResizeEdge.South
+                        else -> return false
+                    }
+                    val targetEdge = combineKeyboardResizeEdge(keyboardResizeEdge, direction)
+                    keyboardResizeEdge = targetEdge
+                    val (deltaX, deltaY) = when (event.key) {
+                        Key.DirectionLeft -> -step to 0.dp
+                        Key.DirectionRight -> step to 0.dp
+                        Key.DirectionUp -> 0.dp to -step
+                        Key.DirectionDown -> 0.dp to step
+                        else -> 0.dp to 0.dp
+                    }
+                    val resized = resizeWindowBounds(
+                        initial = currentBounds,
+                        edge = targetEdge,
+                        deltaX = deltaX,
+                        deltaY = deltaY,
+                        minSize = minSize,
+                    )
+                    syncOutlineToBounds(resized)
+                    return true
+                }
+            }
+            return false
+        }
+
+        if (event.isAltPressed && event.key == Key.Spacebar) {
+            windowMenuOffset = IntOffset(0, barHeightPx)
+            showWindowMenu = true
+            return true
+        }
+        if (event.isAltPressed && event.key == Key.F4 && closeEnabled) {
+            onCloseRequested()
+            return true
+        }
+        return false
+    }
 
     Window(
-        onCloseRequest = onCloseRequested,
+        onCloseRequest = { if (closeEnabled) onCloseRequested() },
         resizable = false,
         undecorated = true,
-        state = windowState
+        state = windowState,
+        onPreviewKeyEvent = ::handlePreviewKeyEvent,
     ) {
+        var isWindowActive by remember { mutableStateOf(window.isFocused) }
+
+        DisposableEffect(window) {
+            isWindowActive = window.isFocused
+            val focusListener = object : WindowFocusListener {
+                override fun windowGainedFocus(e: WindowEvent?) {
+                    isWindowActive = true
+                }
+
+                override fun windowLostFocus(e: WindowEvent?) {
+                    isWindowActive = false
+                    if (dragMode == WindowDragMode.KeyboardMove || dragMode == WindowDragMode.KeyboardResize) {
+                        cancelDrag()
+                    }
+                }
+            }
+            window.addWindowFocusListener(focusListener)
+            onDispose { window.removeWindowFocusListener(focusListener) }
+        }
+
+        val density = LocalDensity.current
+        val currentAwtWindow = window
+
+        fun startPointerMove(): WindowBounds {
+            val bounds = currentAwtWindow.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            syncOutlineToBounds(bounds)
+            dragMode = WindowDragMode.PointerMove
+            return bounds
+        }
+
+        fun startPointerResize(): WindowBounds {
+            val bounds = currentAwtWindow.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            syncOutlineToBounds(bounds)
+            dragMode = WindowDragMode.PointerResize
+            return bounds
+        }
+
+        fun startKeyboardMode(mode: WindowDragMode) {
+            val bounds = currentAwtWindow.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            keyboardResizeEdge = null
+            syncOutlineToBounds(bounds)
+            dragMode = mode
+        }
+
+        val gripComposable: (@Composable () -> Unit)? = if (showSizeGrip && effectiveResizable) {
+            {
+                var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
+                var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
+                SizeGrip(
+                    modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))),
+                    onDragStart = {
+                        gripStartBounds = startPointerResize()
+                        gripTotalDelta = Offset.Zero
+                    },
+                    onDrag = { delta ->
+                        if (dragCancelled || dragMode != WindowDragMode.PointerResize) return@SizeGrip
+                        val start = gripStartBounds ?: return@SizeGrip
+                        gripTotalDelta += delta
+                        val resized = with(density) {
+                            resizeWindowBounds(
+                                initial = start,
+                                edge = WindowResizeEdge.SouthEast,
+                                deltaX = gripTotalDelta.x.toDp(),
+                                deltaY = gripTotalDelta.y.toDp(),
+                                minSize = minSize,
+                            )
+                        }
+                        syncOutlineToBounds(resized)
+                    },
+                    onDragEnd = {
+                        if (!dragCancelled && dragMode == WindowDragMode.PointerResize) {
+                            applyBoundsToWindow(
+                                WindowBounds(
+                                    x = dragWindowState.position.x,
+                                    y = dragWindowState.position.y,
+                                    width = dragWindowState.size.width,
+                                    height = dragWindowState.size.height,
+                                )
+                            )
+                        }
+                        dragMode = null
+                        initialDragBounds = null
+                        gripStartBounds = null
+                    },
+                    onDragCancel = {
+                        cancelDrag()
+                        gripStartBounds = null
+                    },
+                )
+            }
+        } else {
+            null
+        }
+
         CompositionLocalProvider(LocalAwtWindow provides window) {
             Window(
-            modifier = modifier.windowDragHandle(
-                enabled = resizable,
-                windowState = windowState,
-                dragWindowState = dragWindowState,
-                handleSize = 4.dp,
-                minSize = DpSize(100.dp, barHeight + (Win9xTheme.borderWidthDp * 2)),
-                onWindowMoveChange = {
-                    updatingWindow = it
-                    dragWindowState.position = windowState.position
-                },
-            ),
-            menuBar = menuBar,
-            statusBar = statusBar,
-            content = content,
-            titleBar = {
-                val density = LocalDensity.current
-                TitleBar(
-                    modifier = Modifier.onPlaced { barHeight = with(density) { it.size.height.toDp() } }
-                ) {
-                    TitleBarIcon(
-                        windowState = windowState,
-                        onCloseRequested = onCloseRequested,
-                        maximizable = maximizable,
-                        minimizable = minimizable,
-                        icon = icon,
-                    )
-
-                    Text(
-                        text = title,
-                        style = Win9xTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(horizontal = 2.dp)
-                            .weight(1f)
-                            .titleBarGestures(
-                                windowState = windowState,
-                                dragWindowState = dragWindowState,
-                                maximizable = maximizable,
-                                onWindowMoveChange = { update -> updatingWindow = update }
-                            )
-                    )
-
-                    if (minimizable) {
-                        TitleButton(
-                            painter = rememberVectorPainter(Icons.Minimize),
-                            contentDescription = "minimize window",
-                            onClick = { windowState.isMinimized = true }
-                        )
-                    }
-                    if (maximizable) {
-                        if (windowState.placement == WindowPlacement.Maximized) {
-                            TitleButton(
-                                painter = rememberVectorPainter(Icons.RestoreWindow),
-                                contentDescription = "restore window size",
-                                onClick = { windowState.placement = WindowPlacement.Floating }
+                modifier = modifier.windowResizeHandle(
+                    enabled = effectiveResizable,
+                    handleSize = 4.dp,
+                    minSize = minSize,
+                    isCancelled = { dragCancelled || dragMode != WindowDragMode.PointerResize },
+                    onResizeStart = { startPointerResize() },
+                    onResizeUpdate = { bounds -> syncOutlineToBounds(bounds) },
+                    onResizeEnd = { bounds ->
+                        if (!dragCancelled && dragMode == WindowDragMode.PointerResize) {
+                            applyBoundsToWindow(bounds)
+                        }
+                        dragMode = null
+                        initialDragBounds = null
+                    },
+                    onResizeCancel = { cancelDrag() },
+                ),
+                menuBar = menuBar,
+                statusBar = statusBar,
+                sizeGrip = gripComposable,
+                content = content,
+                titleBar = {
+                    Box {
+                        val colorScheme = Win9xTheme.colorScheme
+                        val captionColor = if (isWindowActive) colorScheme.captionText else colorScheme.inactiveCaptionText
+                        val captionStyle = if (style == WindowStyle.Palette) {
+                            Win9xTheme.typography.caption.copy(
+                                color = captionColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
                             )
                         } else {
-                            TitleButton(
-                                painter = rememberVectorPainter(Icons.Maximize),
-                                contentDescription = "maximize window",
-                                onClick = { windowState.placement = WindowPlacement.Maximized }
+                            Win9xTheme.typography.caption.copy(
+                                color = captionColor,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        TitleBar(
+                            isActive = isWindowActive,
+                            style = style,
+                            modifier = Modifier
+                                .onPlaced {
+                                    barHeightPx = it.size.height
+                                    barHeight = with(density) { it.size.height.toDp() }
+                                }
+                                .win9xContextMenu(
+                                    pass = PointerEventPass.Initial,
+                                    onOpenContextMenu = { offset ->
+                                        windowMenuOffset = offset
+                                        showWindowMenu = true
+                                    },
+                                ),
+                        ) {
+                            if (style == WindowStyle.Primary && icon != null) {
+                                TitleBarIconSlot(
+                                    closeEnabled = closeEnabled,
+                                    onOpenMenu = {
+                                        windowMenuOffset = IntOffset(0, barHeightPx)
+                                        showWindowMenu = true
+                                    },
+                                    onCloseRequested = onCloseRequested,
+                                    icon = icon,
+                                )
+                            }
+
+                            Text(
+                                text = title,
+                                style = captionStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .weight(1f)
+                                    .titleBarGestures(
+                                        maximizable = effectiveMaximizable,
+                                        canDrag = windowState.placement != WindowPlacement.Maximized,
+                                        isCancelled = { dragCancelled || dragMode != WindowDragMode.PointerMove },
+                                        onToggleMaximize = {
+                                            windowState.placement =
+                                                if (windowState.placement == WindowPlacement.Maximized) {
+                                                    WindowPlacement.Floating
+                                                } else {
+                                                    WindowPlacement.Maximized
+                                                }
+                                        },
+                                        onMoveStart = { startPointerMove() },
+                                        onMoveUpdate = { bounds -> syncOutlineToBounds(bounds) },
+                                        onMoveEnd = { bounds ->
+                                            if (!dragCancelled && dragMode == WindowDragMode.PointerMove) {
+                                                windowState.position = WindowPosition.Absolute(bounds.x, bounds.y)
+                                            }
+                                            dragMode = null
+                                            initialDragBounds = null
+                                        },
+                                        onMoveCancel = { cancelDrag() },
+                                    ),
+                            )
+
+                            WindowTitleBarButtons(
+                                onCloseClick = onCloseRequested,
+                                style = style,
+                                closeEnabled = closeEnabled,
+                                minimizable = effectiveMinimizable,
+                                maximizable = effectiveMaximizable,
+                                isMaximized = windowState.placement == WindowPlacement.Maximized,
+                                onMinimizeClick = { windowState.isMinimized = true },
+                                onMaximizeOrRestoreClick = {
+                                    windowState.placement =
+                                        if (windowState.placement == WindowPlacement.Maximized) {
+                                            WindowPlacement.Floating
+                                        } else {
+                                            WindowPlacement.Maximized
+                                        }
+                                },
+                                onHelpClick = onHelpRequested,
+                            )
+                        }
+
+                        if (showWindowMenu) {
+                            val items = resolveWindowSystemMenuItems(
+                                style = style,
+                                isMaximized = windowState.placement == WindowPlacement.Maximized,
+                                resizable = resizable,
+                                minimizable = effectiveMinimizable,
+                                maximizable = effectiveMaximizable,
+                                closeEnabled = closeEnabled,
+                            )
+                            PopupMenu(
+                                offset = windowMenuOffset,
+                                onDismissRequested = { showWindowMenu = false },
+                                menu = { state ->
+                                    items.forEachIndexed { index, item ->
+                                        if (item.action == WindowSystemMenuAction.Close && index > 0) {
+                                            MenuItemDivider()
+                                        }
+                                        MenuItemLabel(
+                                            label = item.label,
+                                            modifier = Modifier.menuItem(item.action),
+                                            selected = state.selectedItem == item.action,
+                                            enabled = item.enabled,
+                                            isDefault = item.isDefault,
+                                            shortcut = item.shortcut,
+                                            onClick = {
+                                                showWindowMenu = false
+                                                when (item.action) {
+                                                    WindowSystemMenuAction.Restore -> {
+                                                        windowState.placement = WindowPlacement.Floating
+                                                    }
+
+                                                    WindowSystemMenuAction.Move -> {
+                                                        startKeyboardMode(WindowDragMode.KeyboardMove)
+                                                    }
+
+                                                    WindowSystemMenuAction.Size -> {
+                                                        startKeyboardMode(WindowDragMode.KeyboardResize)
+                                                    }
+
+                                                    WindowSystemMenuAction.Minimize -> {
+                                                        windowState.isMinimized = true
+                                                    }
+
+                                                    WindowSystemMenuAction.Maximize -> {
+                                                        windowState.placement = WindowPlacement.Maximized
+                                                    }
+
+                                                    WindowSystemMenuAction.Close -> {
+                                                        if (closeEnabled) onCloseRequested()
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
-                    Spacer(Modifier.width(1.dp))
-                    TitleButton(
-                        painter = rememberVectorPainter(Icons.Cross),
-                        contentDescription = "Close window",
-                        onClick = onCloseRequested,
-                        enabled = closeEnabled
-                    )
-                }
-            }
-        )
+                },
+            )
         }
     }
 
-    if (updatingWindow) {
+    if (dragMode != null) {
         Window(
-            onCloseRequest = { updatingWindow = false },
-            resizable = resizable,
+            onCloseRequest = { cancelDrag() },
+            resizable = false,
             transparent = true,
             undecorated = true,
+            focusable = false,
+            alwaysOnTop = true,
             state = dragWindowState,
+            onPreviewKeyEvent = ::handlePreviewKeyEvent,
         ) {
-            DisposableEffect(dragWindowState) {
-                val windowListener = object : WindowFocusListener {
-                    override fun windowGainedFocus(e: WindowEvent?) = Unit
-                    override fun windowLostFocus(e: WindowEvent?) {
-                        updatingWindow = false
-                    }
-                }
-                window.addWindowFocusListener(windowListener)
-                onDispose { window.removeWindowFocusListener(windowListener) }
-            }
-
             Box(
-                Modifier.fillMaxSize()
-                    .drawBehind { drawDashFocus(stroke = 8.dp) }
-                    .pointerHoverIcon(PointerIcon.Crosshair)
-                    .clickable { updatingWindow = false }
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind { drawDashFocus(stroke = 4.dp) }
             )
         }
     }
 }
 
+private fun AwtWindow.currentWindowBounds(): WindowBounds = WindowBounds(
+    x = x.dp,
+    y = y.dp,
+    width = width.dp,
+    height = height.dp,
+)
+
 @Composable
-private fun TitleBarIcon(
-    windowState: WindowState,
+private fun TitleBarIconSlot(
+    closeEnabled: Boolean,
+    onOpenMenu: () -> Unit,
     onCloseRequested: () -> Unit,
-    maximizable: Boolean = true,
-    minimizable: Boolean = true,
-    icon: @Composable (() -> Unit)? = null,
+    icon: @Composable () -> Unit,
 ) {
-    var showWindowMenu by remember { mutableStateOf(false) }
-    Column {
-        Box(
-            Modifier.pointerInput(Unit) {
-                detectTapGestures(
-                    onDoubleTap = { onCloseRequested() },
-                    onTap = { showWindowMenu = true }
-                )
-            },
-            content = { icon?.invoke() }
-        )
-        if (showWindowMenu) {
-            Box {
-                PopupMenu(
-                    onDismissRequested = { showWindowMenu = false },
-                    menu = { state ->
-                        if (minimizable) {
-                            MenuItemLabel(
-                                label = "Minimize",
-                                modifier = Modifier.menuItem(3),
-                                selected = state.selectedItem == 3,
-                            ) { windowState.isMinimized = true }
+    val currentCloseEnabled by rememberUpdatedState(closeEnabled)
+    val currentOnOpenMenu by rememberUpdatedState(onOpenMenu)
+    val currentOnClose by rememberUpdatedState(onCloseRequested)
+    val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+
+    Box(
+        modifier = Modifier
+            .size(16.dp)
+            .pointerInput(doubleTapTimeoutMillis) {
+                var lastTapMark: TimeMark? = null
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        if (event.type != PointerEventType.Press) continue
+                        val change = event.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                        if (!event.buttons.isPrimaryPressed) continue
+                        change.consume()
+
+                        val now = TimeSource.Monotonic.markNow()
+                        val previous = lastTapMark
+                        if (previous != null && previous.elapsedNow().inWholeMilliseconds <= doubleTapTimeoutMillis) {
+                            lastTapMark = null
+                            if (currentCloseEnabled) {
+                                currentOnClose()
+                            }
+                        } else {
+                            lastTapMark = now
+                            currentOnOpenMenu()
                         }
-                        if (maximizable) {
-                            MenuItemLabel(
-                                label = "Maximize",
-                                modifier = Modifier.menuItem(4),
-                                selected = state.selectedItem == 4,
-                                onClick = { windowState.isMinimized = false },
-                            )
-                        }
-                        MenuItemDivider()
-                        MenuItemLabel(
-                            label = "Close",
-                            modifier = Modifier.menuItem(5),
-                            selected = state.selectedItem == 5,
-                            onClick = { onCloseRequested() },
-                        )
                     }
-                )
-            }
-        }
-    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+        content = { icon() },
+    )
 }
 
 private fun Modifier.titleBarGestures(
-    windowState: WindowState,
-    dragWindowState: WindowState,
     maximizable: Boolean,
-    onWindowMoveChange: (Boolean) -> Unit,
-) = pointerInput(Unit) {
-    if (!maximizable) return@pointerInput
-    detectTapGestures(
-        onDoubleTap = {
-            windowState.placement =
-                if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating
-                else WindowPlacement.Maximized
-        }
-    )
-}.pointerInput(Unit) {
-    var dragOffset = Offset.Zero
-    detectDragGestures(
-        onDragStart = {
-            dragOffset = Offset.Zero
-            onWindowMoveChange(true)
-        },
-        onDragEnd = {
-            onWindowMoveChange(false)
-            windowState.position = dragWindowState.position
-        },
-        onDrag = { change, _ ->
-            dragOffset += change.position - change.previousPosition
-            dragWindowState.position = WindowPosition(
-                x = windowState.position.x + dragOffset.x.toDp(),
-                y = windowState.position.y + dragOffset.y.toDp(),
-            )
-        }
-    )
-}
+    canDrag: Boolean,
+    isCancelled: () -> Boolean,
+    onToggleMaximize: () -> Unit,
+    onMoveStart: () -> WindowBounds,
+    onMoveUpdate: (WindowBounds) -> Unit,
+    onMoveEnd: (WindowBounds) -> Unit,
+    onMoveCancel: () -> Unit,
+): Modifier = composed {
+    val currentMaximizable by rememberUpdatedState(maximizable)
+    val currentCanDrag by rememberUpdatedState(canDrag)
+    val currentIsCancelled by rememberUpdatedState(isCancelled)
+    val currentToggleMaximize by rememberUpdatedState(onToggleMaximize)
+    val currentMoveStart by rememberUpdatedState(onMoveStart)
+    val currentMoveUpdate by rememberUpdatedState(onMoveUpdate)
+    val currentMoveEnd by rememberUpdatedState(onMoveEnd)
+    val currentMoveCancel by rememberUpdatedState(onMoveCancel)
+    val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
-private enum class Direction {
-    North,
-    East,
-    South,
-    West,
-    NorthEast,
-    SouthEast,
-    SouthWest,
-    NorthWest,
+    pointerInput(doubleTapTimeoutMillis) {
+        var lastTapMark: TimeMark? = null
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                if (event.type != PointerEventType.Press) continue
+                if (!event.buttons.isPrimaryPressed) continue
+                val now = TimeSource.Monotonic.markNow()
+                val previous = lastTapMark
+                if (previous != null && previous.elapsedNow().inWholeMilliseconds <= doubleTapTimeoutMillis) {
+                    lastTapMark = null
+                    if (currentMaximizable) {
+                        currentToggleMaximize()
+                    }
+                } else {
+                    lastTapMark = now
+                }
+            }
+        }
+    }.pointerInput(Unit) {
+        var startBounds: WindowBounds? = null
+        var lastBounds: WindowBounds? = null
+        var dragOffset = Offset.Zero
+        detectDragGestures(
+            onDragStart = {
+                if (!currentCanDrag) return@detectDragGestures
+                dragOffset = Offset.Zero
+                val initial = currentMoveStart()
+                startBounds = initial
+                lastBounds = initial
+            },
+            onDrag = { change, dragAmount ->
+                val initial = startBounds ?: return@detectDragGestures
+                if (currentIsCancelled()) return@detectDragGestures
+                change.consume()
+                dragOffset += dragAmount
+                val updated = moveWindowBounds(
+                    bounds = initial,
+                    deltaX = dragOffset.x.toDp(),
+                    deltaY = dragOffset.y.toDp(),
+                )
+                lastBounds = updated
+                currentMoveUpdate(updated)
+            },
+            onDragEnd = {
+                val finalBounds = lastBounds
+                startBounds = null
+                lastBounds = null
+                if (finalBounds != null && !currentIsCancelled()) {
+                    currentMoveEnd(finalBounds)
+                }
+            },
+            onDragCancel = {
+                startBounds = null
+                lastBounds = null
+                currentMoveCancel()
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.windowDragHandle(
-    windowState: WindowState,
-    dragWindowState: WindowState,
+private fun Modifier.windowResizeHandle(
+    enabled: Boolean,
     handleSize: Dp,
     minSize: DpSize,
-    enabled: Boolean,
-    onWindowMoveChange: (Boolean) -> Unit,
-) = if(!enabled) this else this.composed {
-    var direction: Direction? by remember { mutableStateOf(null) }
-    var dragging by remember { mutableStateOf(false) }
+    isCancelled: () -> Boolean,
+    onResizeStart: () -> WindowBounds,
+    onResizeUpdate: (WindowBounds) -> Unit,
+    onResizeEnd: (WindowBounds) -> Unit,
+    onResizeCancel: () -> Unit,
+): Modifier = if (!enabled) this else composed {
+    var hoverEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
+    var draggingEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
+    val currentMinSize by rememberUpdatedState(minSize)
+    val currentIsCancelled by rememberUpdatedState(isCancelled)
+    val currentResizeStart by rememberUpdatedState(onResizeStart)
+    val currentResizeUpdate by rememberUpdatedState(onResizeUpdate)
+    val currentResizeEnd by rememberUpdatedState(onResizeEnd)
+    val currentResizeCancel by rememberUpdatedState(onResizeCancel)
+
     val cornerSize = handleSize * 2
-    val icon = when (direction) {
-        Direction.North -> Cursor.N_RESIZE_CURSOR
-        Direction.East -> Cursor.E_RESIZE_CURSOR
-        Direction.South -> Cursor.S_RESIZE_CURSOR
-        Direction.West -> Cursor.W_RESIZE_CURSOR
-        Direction.NorthEast -> Cursor.NE_RESIZE_CURSOR
-        Direction.SouthEast -> Cursor.SE_RESIZE_CURSOR
-        Direction.SouthWest -> Cursor.SW_RESIZE_CURSOR
-        Direction.NorthWest -> Cursor.NW_RESIZE_CURSOR
+    val activeEdge = draggingEdge ?: hoverEdge
+    val cursorType = when (activeEdge) {
+        WindowResizeEdge.North -> Cursor.N_RESIZE_CURSOR
+        WindowResizeEdge.East -> Cursor.E_RESIZE_CURSOR
+        WindowResizeEdge.South -> Cursor.S_RESIZE_CURSOR
+        WindowResizeEdge.West -> Cursor.W_RESIZE_CURSOR
+        WindowResizeEdge.NorthEast -> Cursor.NE_RESIZE_CURSOR
+        WindowResizeEdge.SouthEast -> Cursor.SE_RESIZE_CURSOR
+        WindowResizeEdge.SouthWest -> Cursor.SW_RESIZE_CURSOR
+        WindowResizeEdge.NorthWest -> Cursor.NW_RESIZE_CURSOR
         null -> Cursor.DEFAULT_CURSOR
     }
 
-    pointerHoverIcon(PointerIcon(Cursor(icon)))
+    pointerHoverIcon(PointerIcon(Cursor(cursorType)))
         .onPointerEvent(PointerEventType.Exit) {
-            if (dragging) return@onPointerEvent
-            direction = null
+            if (draggingEdge == null) {
+                hoverEdge = null
+            }
         }
         .onPointerEvent(PointerEventType.Move) { event ->
-            if (dragging) return@onPointerEvent
-            val position = event.changes.first().position
-            direction = when {
-                position.x < cornerSize.toPx() && position.y < cornerSize.toPx() ->
-                    Direction.NorthWest
+            if (draggingEdge != null) return@onPointerEvent
+            val position = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+            val widthPx = size.width.toFloat()
+            val heightPx = size.height.toFloat()
+            val handlePx = handleSize.toPx()
+            val cornerPx = cornerSize.toPx()
 
-                position.x > windowState.size.width.toPx() - cornerSize.toPx() && position.y < cornerSize.toPx() ->
-                    Direction.NorthEast
-
-                position.x < cornerSize.toPx() && position.y > windowState.size.height.toPx() - cornerSize.toPx() ->
-                    Direction.SouthWest
-
-                position.x > windowState.size.width.toPx() - cornerSize.toPx() && position.y > windowState.size.height.toPx() - cornerSize.toPx() ->
-                    Direction.SouthEast
-
-                position.y < handleSize.toPx() ->
-                    Direction.North
-
-                position.x > windowState.size.width.toPx() - handleSize.toPx() ->
-                    Direction.East
-
-                position.y > windowState.size.height.toPx() - handleSize.toPx() ->
-                    Direction.South
-
-                position.x < handleSize.toPx() ->
-                    Direction.West
-
+            hoverEdge = when {
+                position.x < cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthWest
+                position.x > widthPx - cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthEast
+                position.x < cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthWest
+                position.x > widthPx - cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthEast
+                position.y < handlePx -> WindowResizeEdge.North
+                position.x > widthPx - handlePx -> WindowResizeEdge.East
+                position.y > heightPx - handlePx -> WindowResizeEdge.South
+                position.x < handlePx -> WindowResizeEdge.West
                 else -> null
             }
         }
-        .onPointerEvent(PointerEventType.Press) {
-            if (direction != null) onWindowMoveChange(true)
-        }.onPointerEvent(PointerEventType.Release) { event ->
-            onWindowMoveChange(false)
-            direction = null
-        }.pointerInput(Unit) {
+        .pointerInput(Unit) {
+            var startBounds: WindowBounds? = null
+            var lastBounds: WindowBounds? = null
+            var totalDrag = Offset.Zero
+
             detectDragGestures(
-                onDragStart = { if (direction != null) dragging = true },
-                onDrag = { change, _ ->
-                    if (!dragging) return@detectDragGestures
-                    val dragOffset = change.position - change.previousPosition
-
-                    when (direction) {
-                        Direction.NorthEast -> {
-                            dragWindowState.position = WindowPosition.Absolute(
-                                x = dragWindowState.position.x,
-                                y = dragWindowState.position.y - -dragOffset.y.toDp()
-                            )
-                            dragWindowState.size += DpSize(dragOffset.x.toDp(), -dragOffset.y.toDp())
-                        }
-
-                        Direction.NorthWest -> {
-                            dragWindowState.position = WindowPosition.Absolute(
-                                x = dragWindowState.position.x - -dragOffset.x.toDp(),
-                                y = dragWindowState.position.y - -dragOffset.y.toDp()
-                            )
-                            dragWindowState.size += DpSize(-dragOffset.x.toDp(), -dragOffset.y.toDp())
-                        }
-
-                        Direction.SouthEast -> {
-                            dragWindowState.size += DpSize(dragOffset.x.toDp(), dragOffset.y.toDp())
-                        }
-
-                        Direction.SouthWest -> {
-                            dragWindowState.position = WindowPosition.Absolute(
-                                x = dragWindowState.position.x - -dragOffset.x.toDp(),
-                                y = dragWindowState.position.y
-                            )
-                            dragWindowState.size += DpSize(-dragOffset.x.toDp(), dragOffset.y.toDp())
-                        }
-
-                        Direction.North -> {
-                            dragWindowState.position = WindowPosition.Absolute(
-                                x = dragWindowState.position.x,
-                                y = dragWindowState.position.y - -dragOffset.y.toDp()
-                            )
-                            dragWindowState.size += DpSize(0.dp, -dragOffset.y.toDp())
-                        }
-
-                        Direction.East -> {
-                            dragWindowState.size += DpSize(dragOffset.x.toDp(), 0.dp)
-                        }
-
-                        Direction.South -> {
-                            dragWindowState.size += DpSize(0.dp, dragOffset.y.toDp())
-                        }
-
-                        Direction.West -> {
-                            dragWindowState.position = WindowPosition.Absolute(
-                                x = dragWindowState.position.x - -dragOffset.x.toDp(),
-                                y = dragWindowState.position.y
-                            )
-                            dragWindowState.size += DpSize(-dragOffset.x.toDp(), 0.dp)
-                        }
-
-                        null -> {
-                            /** do nothing **/
-                        }
-                    }
-                    dragWindowState.size = DpSize(
-                        dragWindowState.size.width.coerceIn(minSize.width, windowState.size.width),
-                        dragWindowState.size.height.coerceIn(minSize.height, windowState.size.height)
+                onDragStart = {
+                    val edge = hoverEdge ?: return@detectDragGestures
+                    draggingEdge = edge
+                    totalDrag = Offset.Zero
+                    val initial = currentResizeStart()
+                    startBounds = initial
+                    lastBounds = initial
+                },
+                onDrag = { change, dragAmount ->
+                    val edge = draggingEdge ?: return@detectDragGestures
+                    val initial = startBounds ?: return@detectDragGestures
+                    if (currentIsCancelled()) return@detectDragGestures
+                    change.consume()
+                    totalDrag += dragAmount
+                    val updated = resizeWindowBounds(
+                        initial = initial,
+                        edge = edge,
+                        deltaX = totalDrag.x.toDp(),
+                        deltaY = totalDrag.y.toDp(),
+                        minSize = currentMinSize,
                     )
+                    lastBounds = updated
+                    currentResizeUpdate(updated)
                 },
                 onDragEnd = {
-                    dragging = false
-                    windowState.size = dragWindowState.size
-                    windowState.position = dragWindowState.position
-                }
+                    val finalBounds = lastBounds
+                    draggingEdge = null
+                    startBounds = null
+                    lastBounds = null
+                    if (finalBounds != null && !currentIsCancelled()) {
+                        currentResizeEnd(finalBounds)
+                    }
+                },
+                onDragCancel = {
+                    draggingEdge = null
+                    startBounds = null
+                    lastBounds = null
+                    currentResizeCancel()
+                },
             )
         }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.onHover
@@ -138,15 +139,25 @@ fun MenuItemLabel(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
+    isDefault: Boolean = false,
+    shortcut: String? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val textStyle = TextDefaults.style(
+        enabled = enabled,
+        selected = selected,
+    ).let { base ->
+        if (isDefault) base.copy(fontWeight = FontWeight.Bold) else base
+    }
+
     Row(
         modifier = modifier
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 onClick = onClick
             )
             .padding(horizontal = 1.dp, vertical = 3.dp),
@@ -162,8 +173,18 @@ fun MenuItemLabel(
             text = label,
             enabled = enabled,
             selected = selected,
+            style = textStyle,
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (shortcut != null) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = shortcut,
+                enabled = enabled,
+                selected = selected,
+                style = textStyle,
+            )
+        }
         Box(
             modifier = Modifier.size(15.dp),
             contentAlignment = Alignment.Center,

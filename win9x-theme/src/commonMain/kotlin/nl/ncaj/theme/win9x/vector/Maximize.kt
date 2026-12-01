@@ -1,8 +1,6 @@
 package nl.ncaj.theme.win9x.vector
 
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.ImageVector
 
 internal val Icons.Maximize: ImageVector
@@ -32,7 +30,7 @@ internal val Icons.Maximize: ImageVector
                 close()
                 moveTo(0f, 8f)
                 horizontalLineTo(9f)
-                verticalLineToRelative(12f)
+                verticalLineToRelative(1f)
                 horizontalLineTo(0f)
                 close()
                 moveTo(1f, 1f)
