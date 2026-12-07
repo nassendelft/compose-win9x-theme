@@ -22,6 +22,7 @@ import nl.ncaj.compose.resource.ico.IcoResource
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.*
+import nl.ncaj.theme.win9x.vector.Win9xToolbarIcons
 
 @Composable
 fun Overview(
@@ -53,6 +54,8 @@ fun Overview(
         @Composable { ExampleItem("Tooltip") { TooltipExample() } },
         @Composable { ExampleItem("Well") { WellExample() } },
         @Composable { ExampleItem("Shortcut Key") { ShortcutKeyInputExample() } },
+        @Composable { ExampleItem("Toolbar") { ToolbarExample() } },
+        @Composable { ExampleItem("SplitPane") { SplitPaneExample() } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -1039,5 +1042,225 @@ private fun ShortcutKeyInputExample() {
             modifier = Modifier.fillMaxWidth(),
         )
         Text("Type a combo or Backspace to clear.")
+    }
+}
+
+@Composable
+private fun ToolbarExample() {
+    var largeButtons by remember { mutableStateOf(false) }
+    var bold by remember { mutableStateOf(true) }
+    var italic by remember { mutableStateOf(false) }
+    var underlineState by remember { mutableStateOf(OptionSetState.Mixed) }
+    var alignment by remember { mutableIntStateOf(0) }
+    var hoveredDescription by remember { mutableStateOf<String?>(null) }
+    var lastAction by remember { mutableStateOf("Ready") }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Toolbar(
+            buttonSize = if (largeButtons) ToolbarButtonSize.Large else ToolbarButtonSize.Small,
+            onHoverDescriptionChange = { hoveredDescription = it },
+        ) {
+            ToolbarButton(
+                onClick = { lastAction = "New" },
+                tooltip = "New",
+                description = "Creates a new document",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.New, contentDescription = "New")
+            }
+            ToolbarButton(
+                onClick = { lastAction = "Open" },
+                tooltip = "Open",
+                description = "Opens an existing document",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Open, contentDescription = "Open")
+            }
+            ToolbarButton(
+                onClick = { lastAction = "Save" },
+                tooltip = "Save",
+                description = "Saves the active document",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Save, contentDescription = "Save")
+            }
+            ToolbarButton(
+                onClick = {},
+                enabled = false,
+                tooltip = "Print (Disabled)",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Print, contentDescription = "Print")
+            }
+            ToolbarDivider()
+            ToolbarToggleButton(
+                checked = bold,
+                onCheckedChange = {
+                    bold = it
+                    lastAction = if (it) "Bold On" else "Bold Off"
+                },
+                tooltip = "Bold",
+                description = "Makes the selection bold",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Bold, contentDescription = "Bold")
+            }
+            ToolbarToggleButton(
+                checked = italic,
+                onCheckedChange = {
+                    italic = it
+                    lastAction = if (it) "Italic On" else "Italic Off"
+                },
+                tooltip = "Italic",
+                description = "Makes the selection italic",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Italic, contentDescription = "Italic")
+            }
+            ToolbarToggleButton(
+                state = underlineState,
+                onClick = {
+                    underlineState = when (underlineState) {
+                        OptionSetState.Off -> OptionSetState.On
+                        OptionSetState.On -> OptionSetState.Mixed
+                        OptionSetState.Mixed -> OptionSetState.Off
+                    }
+                    lastAction = "Underline: ${underlineState.name}"
+                },
+                tooltip = "Underline (${underlineState.name})",
+                description = "Toggles underline (supports Mixed state)",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Underline, contentDescription = "Underline")
+            }
+        }
+
+        Toolbar(
+            buttonSize = if (largeButtons) ToolbarButtonSize.Large else ToolbarButtonSize.Small,
+            showTopDivider = false,
+            onHoverDescriptionChange = { hoveredDescription = it },
+        ) {
+            ToolbarExclusiveGroup {
+                ToolbarToggleButton(
+                    checked = alignment == 0,
+                    onCheckedChange = {
+                        alignment = 0
+                        lastAction = "Align Left"
+                    },
+                    tooltip = "Align Left",
+                ) {
+                    ToolbarIcon(Win9xToolbarIcons.AlignLeft, contentDescription = "Align Left")
+                }
+                ToolbarToggleButton(
+                    checked = alignment == 1,
+                    onCheckedChange = {
+                        alignment = 1
+                        lastAction = "Center"
+                    },
+                    tooltip = "Center",
+                ) {
+                    ToolbarIcon(Win9xToolbarIcons.AlignCenter, contentDescription = "Center")
+                }
+                ToolbarToggleButton(
+                    checked = alignment == 2,
+                    onCheckedChange = {
+                        alignment = 2
+                        lastAction = "Align Right"
+                    },
+                    tooltip = "Align Right",
+                ) {
+                    ToolbarIcon(Win9xToolbarIcons.AlignRight, contentDescription = "Align Right")
+                }
+            }
+            ToolbarDivider()
+            ToolbarButton(
+                onClick = { lastAction = "Cut" },
+                tooltip = "Cut",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Cut, contentDescription = "Cut")
+            }
+            ToolbarButton(
+                onClick = { lastAction = "Copy" },
+                tooltip = "Copy",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Copy, contentDescription = "Copy")
+            }
+            ToolbarButton(
+                onClick = { lastAction = "Paste" },
+                tooltip = "Paste",
+            ) {
+                ToolbarIcon(Win9xToolbarIcons.Paste, contentDescription = "Paste")
+            }
+        }
+
+        Text(hoveredDescription ?: lastAction, maxLines = 1)
+        Checkbox(
+            checked = largeButtons,
+            onCheckChange = { largeButtons = it },
+            label = { Text("Large (32x30)") },
+        )
+    }
+}
+
+@Composable
+private fun SplitPaneExample() {
+    var vertical by remember { mutableStateOf(false) }
+    val splitState = rememberSplitPaneState(initialSplit = true, initialFraction = 0.5f)
+    val firstScroll = rememberScrollState()
+    val secondScroll = rememberScrollState()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        SplitPane(
+            orientation = if (vertical) Orientation.Vertical else Orientation.Horizontal,
+            state = splitState,
+            minPaneSize = 36.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            firstPane = {
+                ScrollableHost(
+                    verticalScrollbarAdapter = rememberScrollbarAdapter(firstScroll),
+                    modifier = Modifier.fillMaxSize().sunkenBorder(),
+                ) {
+                    Text(
+                        text = (1..12).joinToString("\n") { "Pane 1 - Line $it" },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Win9xTheme.colorScheme.window)
+                            .verticalScroll(firstScroll)
+                            .padding(4.dp),
+                    )
+                }
+            },
+            secondPane = {
+                ScrollableHost(
+                    verticalScrollbarAdapter = rememberScrollbarAdapter(secondScroll),
+                    modifier = Modifier.fillMaxSize().sunkenBorder(),
+                ) {
+                    Text(
+                        text = (1..12).joinToString("\n") { "Pane 2 - Line $it" },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Win9xTheme.colorScheme.window)
+                            .verticalScroll(secondScroll)
+                            .padding(4.dp),
+                    )
+                }
+            },
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            Checkbox(
+                checked = vertical,
+                onCheckChange = { vertical = it },
+                label = { Text("Vertical") },
+            )
+            Checkbox(
+                checked = splitState.isSplit,
+                onCheckChange = {
+                    if (it) splitState.split() else splitState.unsplit()
+                },
+                label = { Text("Split") },
+            )
+        }
     }
 }
