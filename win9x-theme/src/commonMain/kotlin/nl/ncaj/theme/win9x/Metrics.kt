@@ -4,8 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Standard Windows 95 sizing metrics and Dialog Base Units (DLUs) from the Windows 95 HIG
- * (Ch. 13, Fig. 13.23).
+ * Standard Windows 9x sizing metrics and Dialog Base Units (DLUs).
  *
  * A Dialog Base Unit is a font-relative layout unit defined from the dialog font (8-pt MS Sans
  * Serif at 96 DPI):

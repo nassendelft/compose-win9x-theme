@@ -13,14 +13,13 @@ import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.Text
 import nl.ncaj.theme.win9x.controls.Window
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
     Win9xTheme {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         ) {
             Window(
                 title = "Win9x theme for Jetpack Compose - Component Overview",
@@ -28,7 +27,10 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
                 modifier = Modifier.size(675.dp, 600.dp),
                 statusBar = {
                     segment(weight = 1f) {
-                        Text("StatusBar")
+                        Text("Ready")
+                    }
+                    segment {
+                        Text("CAPS")
                     }
                 },
             ) {

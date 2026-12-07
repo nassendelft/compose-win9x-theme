@@ -36,8 +36,8 @@ import nl.ncaj.theme.win9x.controls.PopupMenu
 import kotlin.math.roundToInt
 
 /**
- * Returns `true` when [event] is a Windows 95 context-menu shortcut (`Shift+F10` or the
- * Application / `Key.Menu` key) on `KeyDown` (HIG Ch. 7, App. B).
+ * Returns `true` when [event] is a Windows 9x context-menu shortcut (`Shift+F10` or the
+ * Application / `Key.Menu` key) on `KeyDown`.
  */
 internal fun isContextMenuKeyEvent(event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown) return false

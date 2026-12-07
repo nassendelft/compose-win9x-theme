@@ -8,10 +8,8 @@ import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.Text
 import nl.ncaj.theme.win9x.controls.Window
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalResourceApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -21,10 +19,13 @@ class MainActivity : ComponentActivity() {
                     icon = { IcoImage(Res.ico.directory_open, null) },
                     statusBar = {
                         segment(weight = 1f) {
-                            Text("StatusBar")
+                            Text("Ready")
+                        }
+                        segment {
+                            Text("CAPS")
                         }
                     },
-                    content = { Overview(itemsPerRow = 1) }
+                    content = { Overview(itemsPerRow = 1) },
                 )
             }
         }

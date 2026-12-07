@@ -100,21 +100,17 @@ fun main() = application {
 
 ### Button
 
-The Button control represents a clickable button that triggers an action when interacted with.
-
-Usage example:
+The `Button` control represents a clickable command button with optional default emphasis (`isDefault`), mnemonics, and automatic unavailable styling for child content.
 
 ```kotlin
-Button(onClick = { /* Handle click */ }) {
-    Text("Click Me")
+Button(onClick = { /* Handle click */ }, isDefault = true) {
+    Text("OK")
 }
 ```
 
 ### Option Set Button
 
-An OptionSetButton is a toggle command button that represents an option or mode (on, off, or mixed value), remaining pressed with a checkered face while set.
-
-Usage example:
+An `OptionSetButton` is a toggle command button that represents an option or mode (on, off, or mixed value via `OptionSetState`), remaining pressed with a checkered face while set.
 
 ```kotlin
 var set by remember { mutableStateOf(false) }
@@ -123,60 +119,62 @@ OptionSetButton(set = set, onSetChanged = { set = it }) {
 }
 ```
 
-### Menu Button
+### MenuBar & Menu Button
 
-A MenuButton displays a menu when clicked, allowing users to select from multiple options.
-
-Usage example:
+`MenuBar` provides per-title drop-down menus with `Alt` keyboard activation, mnemonics, shortcuts, and cascading submenus. `MenuButton` attaches a pop-up menu directly to a command button.
 
 ```kotlin
 private data object MenuId1
-MenuButton(
-    label = "Menu",
-    menu = {
-        val selected = state.selectedItem
+
+MenuButton(label = { Text("Menu") }) { state ->
+    val selected = state.selectedItem
+    MenuItemLabel(
+        label = "Command",
+        isDefault = true,
+        shortcut = "Ctrl+D",
+        mnemonic = 'C',
+        modifier = Modifier.menuItem(key = 0),
+        selected = selected == 0,
+        onClick = {},
+    )
+    MenuItemDivider()
+    MenuItemCascade(
+        label = "Sub menu",
+        modifier = Modifier.menuItem(key = 1, cascadeMenuId = MenuId1),
+        selected = state.visibleMenus.contains(MenuId1) || selected == 1,
+    )
+    cascadeMenu(MenuId1) {
         MenuItemLabel(
-            label = "Command",
-            modifier = Modifier.menuItem(key = 0),
-            selected = selected == 0,
-            onClick = {}
+            label = "Sub command",
+            modifier = Modifier.menuItem(key = 2),
+            selected = selected == 2,
+            onClick = {},
         )
-        MenuItemDivider()
-        MenuItemCascade(
-            label = "Sub menu=",
-            modifier = Modifier.menuItem(key = 1, cascadeMenuId = MenuId1),
-            selected = state.visibleMenus.contains(MenuId1) || selected == 1,
-        )
-        cascadeMenu(MenuId1) {
-            MenuItemLabel(
-                label = "Sub command",
-                modifier = Modifier.menuItem(key = 2),
-                selected = selected == 2,
-                onClick = {},
-            )
-        }
     }
-)
+}
 ```
 
 ### Option Button
 
-An OptionButton is a toggleable button that can represent a binary choice, such as on/off states.
-
-Usage example:
+An `OptionButton` represents a mutually exclusive choice inside an `OptionButtonGroup` with arrow-key navigation.
 
 ```kotlin
-var checked by remember { mutableStateOf(true) }
-OptionButton(checked = checked, onCheckChange = { checked = it }) {
-    Text("Default")
+var selectedOption by remember { mutableIntStateOf(0) }
+OptionButtonGroup {
+    Column {
+        OptionButton(selected = selectedOption == 0, onClick = { selectedOption = 0 }) {
+            Text("Option 1")
+        }
+        OptionButton(selected = selectedOption == 1, onClick = { selectedOption = 1 }) {
+            Text("Option 2")
+        }
+    }
 }
 ```
 
 ### CheckBox
 
-A CheckBox allows users to select one or more items from a set.
-
-Usage example:
+A `Checkbox` supports two-state (`Boolean`), tri-state (`CheckboxState.Off`, `On`, `Mixed`), and flat nested styles.
 
 ```kotlin
 var checked by remember { mutableStateOf(true) }
@@ -185,256 +183,158 @@ Checkbox(checked = checked, onCheckChange = { checked = it }) {
 }
 ```
 
-### TextBox
+### Label & TextBox
 
-A TextBox is an input field where users can enter text.
-
-Usage example:
+`Label` renders static text with an optional underlined access key that forwards `Alt+<key>` focus to a linked `FocusRequester`. `TextBox` supports single-line, multiline with scrollbars, read-only, disabled, and standard right-click edit menus.
 
 ```kotlin
-var text by remember { mutableStateOf("Default") }
-TextBox(text, onValueChange = { text = it })
+val fieldFocus = remember { FocusRequester() }
+var text by remember { mutableStateOf("Administrator") }
+Label(text = "User name:", mnemonic = 'U', targetFocusRequester = fieldFocus)
+TextBox(
+    value = text,
+    onValueChange = { text = it },
+    singleLine = true,
+    modifier = Modifier.focusRequester(fieldFocus),
+)
 ```
 
 ### Slider
 
-A Slider is a control that lets users select a value from a continuous range by moving a slider
-thumb.
-
-Usage example:
+A `Slider` lets users pick stepped values along a horizontal or vertical track with configurable tick placements and keyboard navigation.
 
 ```kotlin
-Slider(steps = 4, onStep = { })
+var step by remember { mutableIntStateOf(1) }
+Slider(step = step, steps = 5, onStep = { step = it })
 ```
 
 ### ListBox
 
-A ListBox presents a list of selectable items, often used for dropdown menus or lists of options.
-
-Usage example:
+A `ListBox` supports single, extended (`Shift`/`Ctrl`), and multiple-selection (flat checkboxes) modes with keyboard navigation and type-ahead search.
 
 ```kotlin
-val state = rememberListBoxState(itemCount = 5)
+val items = listOf("Apple", "Banana", "Cherry")
+val state = rememberListBoxState(itemCount = items.size)
 ListBox(
     state = state,
-    modifier = Modifier.fillMaxSize(0.6f),
+    itemLabel = { items[it] },
 ) { index ->
-    val interactionSource = remember { MutableInteractionSource() }
     Text(
         modifier = Modifier
-            .listBoxItem(enabled = index != 2, interactionSource)
+            .listBoxItem(label = items[index])
             .fillMaxWidth()
-            .padding(4.dp),
-        text = "Value ${index + 1}",
-        enabled = index != 2,
-        selected = state.selectedIndex == index,
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        text = items[index],
+        selected = state.isSelected(index),
     )
 }
 ```
 
-### Scrollbar
+### Scrollbar & ScrollableHost
 
-A Scrollbar provides a visual indication of the scrollable content's position and size relative to
-the viewport.
-
-Usage example:
+`ScrollableHost` pairs horizontal and/or vertical Windows 9x scrollbars with press-and-hold auto-repeat, shaft page-scrolling, thumb drag snap-back, and automatic disabled arrows when content fits.
 
 ```kotlin
 val scrollState = rememberScrollState()
-Box(Modifier.size(50.dp)) {
+ScrollableHost(
+    verticalScrollbarAdapter = rememberScrollbarAdapter(scrollState),
+    modifier = Modifier.size(160.dp, 80.dp).sunkenBorder(),
+) {
     Text(
-        text = "Some text that is repeated multiple times\n".repeat(15),
-        modifier = Modifier.verticalScroll(scrollState)
+        text = (1..15).joinToString("\n") { "Line $it" },
+        modifier = Modifier.verticalScroll(scrollState).padding(4.dp),
     )
-    VerticalScrollBar(scrollState = scrollState)
 }
 ```
 
 ### SpinBox
 
-A SpinBox is an input control that allows users to increase or decrease a value using up and
-down arrows.
-
-Usage example:
+A `SpinBox` increments and decrements numeric or custom values with `Up`/`Down` keys, auto-repeat spin buttons, and optional wrap-around.
 
 ```kotlin
-val decimalRegex = """[^0-9]""".toRegex()
 var value by remember { mutableIntStateOf(1) }
-
-SpinBox(
-    value.toString(),
-    onValueChange = {
-        value = decimalRegex.replace(it, "").takeIf { it.isNotBlank() }?.toInt() ?: 0
-    },
-    onIncrease = { value++ },
-    onDecrease = { value-- },
-)
+SpinBox(value = value, onValueChange = { value = it }, range = 1..12, wrapAround = true)
 ```
 
 ### TreeView
 
-A TreeView displays hierarchical data in a tree structure, with expandable and collapsible nodes.
-
-Usage example:
+A `TreeView` displays hierarchical items with hoisted `TreeViewState`, expand/collapse buttons, relationship lines, and keyboard navigation.
 
 ```kotlin
-TreeView(
-    collapsable = true,
-    showRelationship = true,
-) {
-    item { Item("Value 1") }
-    item { Item("Value 2", enabled = false) }
-    item(
-        content = { Item("Value 3") },
-        children = {
-            item { Item("Value 3.1") }
-            item { Item("Value 3.2") }
-        }
-    )
+val treeState = rememberTreeViewState(initialSelectedKey = "Root")
+TreeView(state = treeState, collapsable = true, showRelationship = true) {
+    item(key = "Root", label = "Root", children = {
+        item(key = "Child", label = "Child") { TreeViewItem(label = "Child") }
+    }) {
+        TreeViewItem(label = "Root")
+    }
 }
 ```
 
+### ListView & DetailsListView
+
+`ListView` supports `LargeIcon`, `SmallIcon`, `List`, and `Report` (`DetailsListView`) modes with persistent selection, marquee selection, inline renaming, sortable/resizable columns, and context menus.
+
 ### Tabs
 
-Tabs organize content into separate views which users can switch between.
-
-Usage example:
+`TabHost` organizes content into single-row or wrapped multi-row tabs with `Ctrl+Tab`, arrow keys, mnemonics, disabled tabs, and hover tooltips.
 
 ```kotlin
-var selectedTabIndex by remember { mutableIntStateOf(1) }
+var selectedTabIndex by remember { mutableIntStateOf(0) }
+val titles = listOf("General", "Display", "Advanced")
 TabHost(
     selectedTabIndex = selectedTabIndex,
     onTabSelected = { selectedTabIndex = it },
-    tabs = { for (i in 0..2) tab { Text("Tab ${i + 1}") } },
-    content = {
-        Text(text = "Tab selected: ${selectedTabIndex + 1}")
-    },
+    tabCount = titles.size,
+    tabs = { index -> Text(titles[index]) },
+    content = { Text("Selected: ${titles[selectedTabIndex]}") },
 )
 ```
 
-### Progress Indicator
+### Progress Indicator & StatusBar
 
-A ProgressIndicator visually indicates the progress of a long-running operation.
-
-Usage example:
+`ProgressIndicator` renders discrete segmented progress blocks. `StatusBar` supports multi-pane segments, temporary single-pane status messages, and an optional trailing `SizeGrip`.
 
 ```kotlin
 ProgressIndicator(progress = 0.5f)
 ```
 
-### Dropdown ListBox
+### DropDownListBox, ComboBox & DropDownComboBox
 
-A DropdownListBox is a list box that appears as a dropdown menu when activated.
-
-Usage example:
+- `DropDownListBox`: Closed value field with scrollable pop-up list, keyboard navigation, and type-ahead matching.
+- `ComboBox`: Editable text field paired with an always-visible scrollable list box with prefix matching.
+- `DropDownComboBox`: Editable text field paired with an expandable pop-up list.
 
 ```kotlin
-var expanded by remember { mutableStateOf(false) }
-var currentValue by remember { mutableStateOf("Value") }
-var selectedItem by remember { mutableIntStateOf(0) }
+val items = listOf("Courier New", "MS Sans Serif", "Tahoma")
+var selected by remember { mutableIntStateOf(1) }
 DropDownListBox(
-    text = currentValue,
-    expanded = expanded,
-    onExpandChange = { expanded = it },
-    modifier = Modifier.fillMaxWidth()
-) {
-    DropDownItem(
-        text = "Value",
-        selected = selectedItem == 0,
-        onSelectionChange = { if (it) selectedItem = 0 },
-        onClick = {
-            currentValue = "Value"
-            expanded = false
-        }
-    )
-    DropDownItem(
-        text = "Value (disabled)",
-        selected = false,
-        onSelectionChange = {},
-        onClick = {},
-        enabled = false
-    )
-    DropDownItem(
-        text = "Longer value",
-        selected = selectedItem == 1,
-        onSelectionChange = { if (it) selectedItem = 1 },
-        onClick = {
-            currentValue = "Longer value"
-            expanded = false
-        }
-    )
-}
+    items = items,
+    selectedIndex = selected,
+    onItemSelected = { selected = it },
+)
 ```
 
-### ComboBox
+### Toolbar, Tooltip, Well, ShortcutKeyInput & SplitPane
 
-A ComboBox combines a text box with a drop-down list, allowing users to either type a value directly
-or choose from the list.
+- `Toolbar`, `ToolbarButton`, `ToolbarToggleButton`, `ToolbarExclusiveGroup`, `ToolbarDivider`, and `Win9xToolbarIcons`: Small (`24x22`) and large (`32x30`) toolbar buttons with tooltips and status descriptions.
+- `TooltipBox` & `TooltipGroup`: Classic yellow pop-up tooltips with hover delay and instant neighbor handoff.
+- `Well`, `ColorWell`, & `WellGroup`: Selectable swatch grids with arrow-key navigation.
+- `ShortcutKeyInput`: Hot-key capture field formatting `Ctrl+Shift+Key` / function key combinations.
+- `SplitPane`: Draggable horizontal or vertical split container with ghost split bar, `Esc` cancel, and double-click unsplit.
 
-Usage example:
+### Secondary Windows & Contextual Help
 
-```kotlin
-var value by remember { mutableStateOf("") }
-val state = rememberListBoxState(itemCount = 3, defaultIndex = -1) { index -> value = "Value ${index + 1}" }
-Column(Modifier.fillMaxSize(0.6f)) {
-    TextBox(
-        value = value,
-        onValueChange = { value = it },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-    ListBox(
-        state = state,
-        modifier = Modifier.fillMaxSize(),
-    ) { index ->
-        Text(
-            modifier = Modifier
-                .listBoxItem(enabled = index != 1)
-                .fillMaxWidth()
-                .padding(4.dp),
-            text = "Value ${index + 1}",
-            enabled = index != 1,
-            selected = state.selectedIndex == index,
-        )
-    }
-}
-```
+All secondary windows share a unified `commonMain` API that opens as real draggable, shadowless OS dialogs on desktop JVM and draggable overlays on Android and WasmJS:
 
-### DropDownComboBox
+- `DialogBox` & `DialogUnfoldButton`: Modal secondary window with `Enter`/`Esc` routing, trailing or bottom buttons, and progressive disclosure (`Options >>` / `<<`).
+- `MessageBox`: Standard `Information`, `Warning`, and `Critical` icons with `Ok`, `OkCancel`, `YesNo`, `YesNoCancel`, `RetryCancel`, and `AbortRetryIgnore` presets.
+- `PaletteWindow`: Modeless compact floating tool window with optional resizing and an `Always on Top` title-bar menu toggle.
+- `PropertySheet`: Tabbed `"<Object> Properties"` dialog with outer `OK`, `Cancel`, dirty-gated `Apply`, and unsaved-changes confirmation on close.
+- `Wizard`: Multi-step guided dialog with left graphic pane, etched divider, `< Back`, `Next >`/`Finish`, and `Cancel`.
+- `ContextHelpPopup`, `ContextHelpScope`, & `Modifier.contextHelp`: `"What's This?"` contextual help via `?` title button, `Shift+F1`, `F1`, and right-click menus.
 
-A DropDownComboBox is similar to a ComboBox, but it always shows the drop-down list, even when not
-focused.
-
-Usage example:
-
-```kotlin
-var value by remember { mutableStateOf("") }
-var expanded by remember { mutableStateOf(false) }
-var selected by remember { mutableStateOf(0) }
-
-DropDownComboBox(
-    value = value,
-    onValueChange = { value = it },
-    expanded = expanded,
-    onExpandChange = { expanded = it },
-) {
-    for (index in 0 until 3) {
-        val label = "Value ${index + 1}"
-        DropDownItem(
-            text = label,
-            enabled = index != 1,
-            selected = index != 1 && selected == index,
-            onSelectionChange = { selected = index },
-            onClick = {
-                value = "Value ${index + 1}"
-                expanded = false
-            }
-        )
-    }
-}
-```
-
-For more detailed information and examples, please refer to the source code of the win9x-theme library.
+For more detailed examples of every control, run the `components-overview` sample application.
 
 ## Contributions
 

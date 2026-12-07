@@ -41,9 +41,7 @@ import nl.ncaj.theme.win9x.controls.Wizard
 import nl.ncaj.theme.win9x.controls.WizardStep
 import nl.ncaj.theme.win9x.controls.contextHelp
 import nl.ncaj.theme.win9x.controls.rememberContextHelpController
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
-@OptIn(ExperimentalResourceApi::class)
 fun main() = application {
     Win9xTheme {
         var resizable by remember { mutableStateOf(true) }
