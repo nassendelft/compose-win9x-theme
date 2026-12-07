@@ -3,7 +3,6 @@ package nl.ncaj.theme.win9x.controls
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -51,10 +49,9 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
-import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.LocalMnemonicRegistry
 import nl.ncaj.theme.win9x.MnemonicRegistry
-import nl.ncaj.theme.win9x.drawDashFocus
+import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Cursor
@@ -84,8 +81,11 @@ fun Window(
     minimizable: Boolean = style == WindowStyle.Primary,
     resizable: Boolean = style == WindowStyle.Primary,
     showSizeGrip: Boolean = resizable && style != WindowStyle.Palette,
+    alwaysOnTop: Boolean = false,
+    onAlwaysOnTopChange: ((Boolean) -> Unit)? = null,
     windowState: WindowState = rememberWindowState(),
     onHelpRequested: (() -> Unit)? = null,
+    onKeyEvent: ((KeyEvent) -> Boolean)? = null,
     icon: @Composable (() -> Unit)? = null,
     menuBar: @Composable (() -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
@@ -105,13 +105,9 @@ fun Window(
     val menuBarHostController = remember { MenuBarHostController() }
     val mnemonicRegistry = remember { MnemonicRegistry() }
 
-    val dragWindowState = remember {
-        WindowState(
-            placement = WindowPlacement.Floating,
-            isMinimized = false,
-            position = windowState.position,
-            size = windowState.size,
-        )
+    val dragOutline = remember { DragOutlineController() }
+    DisposableEffect(dragOutline) {
+        onDispose { dragOutline.dispose() }
     }
 
     val effectiveMaximizable = style == WindowStyle.Primary && maximizable
@@ -120,8 +116,7 @@ fun Window(
     val minSize = DpSize(100.dp, barHeight + (Win9xTheme.borderWidthDp * 2) + 40.dp)
 
     fun syncOutlineToBounds(bounds: WindowBounds) {
-        dragWindowState.position = WindowPosition.Absolute(bounds.x, bounds.y)
-        dragWindowState.size = DpSize(bounds.width, bounds.height)
+        dragOutline.show(bounds)
     }
 
     fun applyBoundsToWindow(bounds: WindowBounds) {
@@ -130,7 +125,7 @@ fun Window(
     }
 
     fun cancelDrag() {
-        initialDragBounds?.let(::syncOutlineToBounds)
+        dragOutline.hide()
         dragCancelled = true
         dragMode = null
         keyboardResizeEdge = null
@@ -138,13 +133,11 @@ fun Window(
     }
 
     fun commitKeyboardDrag() {
-        val currentBounds = WindowBounds(
-            x = dragWindowState.position.x,
-            y = dragWindowState.position.y,
-            width = dragWindowState.size.width,
-            height = dragWindowState.size.height,
-        )
-        applyBoundsToWindow(currentBounds)
+        val currentBounds = dragOutline.currentBounds
+        dragOutline.hide()
+        if (currentBounds != null) {
+            applyBoundsToWindow(currentBounds)
+        }
         dragMode = null
         keyboardResizeEdge = null
         initialDragBounds = null
@@ -180,12 +173,7 @@ fun Window(
                     return true
                 }
                 val step = if (event.isCtrlPressed) 1.dp else 8.dp
-                val currentBounds = WindowBounds(
-                    x = dragWindowState.position.x,
-                    y = dragWindowState.position.y,
-                    width = dragWindowState.size.width,
-                    height = dragWindowState.size.height,
-                )
+                val currentBounds = dragOutline.currentBounds ?: return false
                 if (activeDragMode == WindowDragMode.KeyboardMove) {
                     val moved = when (event.key) {
                         Key.DirectionLeft -> moveWindowBounds(currentBounds, -step, 0.dp)
@@ -246,12 +234,15 @@ fun Window(
         onCloseRequest = { if (closeEnabled) onCloseRequested() },
         resizable = false,
         undecorated = true,
+        alwaysOnTop = alwaysOnTop,
         state = windowState,
         onPreviewKeyEvent = ::handlePreviewKeyEvent,
+        onKeyEvent = { event -> onKeyEvent?.invoke(event) ?: false },
     ) {
         var isWindowActive by remember { mutableStateOf(window.isFocused) }
 
         DisposableEffect(window) {
+            dragOutline.attachOwner(window)
             isWindowActive = window.isFocused
             val focusListener = object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) {
@@ -266,7 +257,10 @@ fun Window(
                 }
             }
             window.addWindowFocusListener(focusListener)
-            onDispose { window.removeWindowFocusListener(focusListener) }
+            onDispose {
+                dragOutline.hide()
+                window.removeWindowFocusListener(focusListener)
+            }
         }
 
         val density = LocalDensity.current
@@ -325,15 +319,10 @@ fun Window(
                         syncOutlineToBounds(resized)
                     },
                     onDragEnd = {
-                        if (!dragCancelled && dragMode == WindowDragMode.PointerResize) {
-                            applyBoundsToWindow(
-                                WindowBounds(
-                                    x = dragWindowState.position.x,
-                                    y = dragWindowState.position.y,
-                                    width = dragWindowState.size.width,
-                                    height = dragWindowState.size.height,
-                                )
-                            )
+                        val finalBounds = dragOutline.currentBounds
+                        dragOutline.hide()
+                        if (!dragCancelled && dragMode == WindowDragMode.PointerResize && finalBounds != null) {
+                            applyBoundsToWindow(finalBounds)
                         }
                         dragMode = null
                         initialDragBounds = null
@@ -363,6 +352,7 @@ fun Window(
                     onResizeStart = { startPointerResize() },
                     onResizeUpdate = { bounds -> syncOutlineToBounds(bounds) },
                     onResizeEnd = { bounds ->
+                        dragOutline.hide()
                         if (!dragCancelled && dragMode == WindowDragMode.PointerResize) {
                             applyBoundsToWindow(bounds)
                         }
@@ -444,6 +434,7 @@ fun Window(
                                         onMoveStart = { startPointerMove() },
                                         onMoveUpdate = { bounds -> syncOutlineToBounds(bounds) },
                                         onMoveEnd = { bounds ->
+                                            dragOutline.hide()
                                             if (!dragCancelled && dragMode == WindowDragMode.PointerMove) {
                                                 windowState.position = WindowPosition.Absolute(bounds.x, bounds.y)
                                             }
@@ -482,6 +473,7 @@ fun Window(
                                 minimizable = effectiveMinimizable,
                                 maximizable = effectiveMaximizable,
                                 closeEnabled = closeEnabled,
+                                supportsAlwaysOnTop = onAlwaysOnTopChange != null,
                             )
                             PopupMenu(
                                 offset = windowMenuOffset,
@@ -491,42 +483,58 @@ fun Window(
                                         if (item.action == WindowSystemMenuAction.Close && index > 0) {
                                             MenuItemDivider()
                                         }
-                                        MenuItemLabel(
-                                            label = item.label,
-                                            modifier = Modifier.menuItem(item.action),
-                                            selected = state.selectedItem == item.action,
-                                            enabled = item.enabled,
-                                            isDefault = item.isDefault,
-                                            shortcut = item.shortcut,
-                                            onClick = {
-                                                showWindowMenu = false
-                                                when (item.action) {
-                                                    WindowSystemMenuAction.Restore -> {
-                                                        windowState.placement = WindowPlacement.Floating
-                                                    }
+                                        if (item.action == WindowSystemMenuAction.AlwaysOnTop) {
+                                            MenuItemCheckBox(
+                                                label = item.label,
+                                                modifier = Modifier.menuItem(item.action),
+                                                selected = state.selectedItem == item.action,
+                                                checked = alwaysOnTop,
+                                                enabled = item.enabled,
+                                                onCheckChanged = { checked ->
+                                                    showWindowMenu = false
+                                                    onAlwaysOnTopChange?.invoke(checked)
+                                                },
+                                            )
+                                        } else {
+                                            MenuItemLabel(
+                                                label = item.label,
+                                                modifier = Modifier.menuItem(item.action),
+                                                selected = state.selectedItem == item.action,
+                                                enabled = item.enabled,
+                                                isDefault = item.isDefault,
+                                                shortcut = item.shortcut,
+                                                onClick = {
+                                                    showWindowMenu = false
+                                                    when (item.action) {
+                                                        WindowSystemMenuAction.Restore -> {
+                                                            windowState.placement = WindowPlacement.Floating
+                                                        }
 
-                                                    WindowSystemMenuAction.Move -> {
-                                                        startKeyboardMode(WindowDragMode.KeyboardMove)
-                                                    }
+                                                        WindowSystemMenuAction.Move -> {
+                                                            startKeyboardMode(WindowDragMode.KeyboardMove)
+                                                        }
 
-                                                    WindowSystemMenuAction.Size -> {
-                                                        startKeyboardMode(WindowDragMode.KeyboardResize)
-                                                    }
+                                                        WindowSystemMenuAction.Size -> {
+                                                            startKeyboardMode(WindowDragMode.KeyboardResize)
+                                                        }
 
-                                                    WindowSystemMenuAction.Minimize -> {
-                                                        windowState.isMinimized = true
-                                                    }
+                                                        WindowSystemMenuAction.Minimize -> {
+                                                            windowState.isMinimized = true
+                                                        }
 
-                                                    WindowSystemMenuAction.Maximize -> {
-                                                        windowState.placement = WindowPlacement.Maximized
-                                                    }
+                                                        WindowSystemMenuAction.Maximize -> {
+                                                            windowState.placement = WindowPlacement.Maximized
+                                                        }
 
-                                                    WindowSystemMenuAction.Close -> {
-                                                        if (closeEnabled) onCloseRequested()
+                                                        WindowSystemMenuAction.AlwaysOnTop -> Unit
+
+                                                        WindowSystemMenuAction.Close -> {
+                                                            if (closeEnabled) onCloseRequested()
+                                                        }
                                                     }
-                                                }
-                                            },
-                                        )
+                                                },
+                                            )
+                                        }
                                     }
                                 },
                             )
@@ -536,28 +544,9 @@ fun Window(
             )
         }
     }
-
-    if (dragMode != null) {
-        Window(
-            onCloseRequest = { cancelDrag() },
-            resizable = false,
-            transparent = true,
-            undecorated = true,
-            focusable = false,
-            alwaysOnTop = true,
-            state = dragWindowState,
-            onPreviewKeyEvent = ::handlePreviewKeyEvent,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .drawBehind { drawDashFocus(stroke = 4.dp) }
-            )
-        }
-    }
 }
 
-private fun AwtWindow.currentWindowBounds(): WindowBounds = WindowBounds(
+internal fun AwtWindow.currentWindowBounds(): WindowBounds = WindowBounds(
     x = x.dp,
     y = y.dp,
     width = width.dp,
@@ -608,7 +597,7 @@ private fun TitleBarIconSlot(
     )
 }
 
-private fun Modifier.titleBarGestures(
+internal fun Modifier.titleBarGestures(
     maximizable: Boolean,
     canDrag: Boolean,
     isCancelled: () -> Boolean,
@@ -690,7 +679,7 @@ private fun Modifier.titleBarGestures(
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.windowResizeHandle(
+internal fun Modifier.windowResizeHandle(
     enabled: Boolean,
     handleSize: Dp,
     minSize: DpSize,

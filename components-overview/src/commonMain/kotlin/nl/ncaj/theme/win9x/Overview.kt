@@ -56,6 +56,8 @@ fun Overview(
         @Composable { ExampleItem("Shortcut Key") { ShortcutKeyInputExample() } },
         @Composable { ExampleItem("Toolbar") { ToolbarExample() } },
         @Composable { ExampleItem("SplitPane") { SplitPaneExample() } },
+        @Composable { ExampleItem("Dialog & Message") { DialogAndMessageBoxExample() } },
+        @Composable { ExampleItem("PaletteWindow") { PaletteWindowExample() } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -1264,3 +1266,231 @@ private fun SplitPaneExample() {
         }
     }
 }
+
+@Composable
+private fun DialogAndMessageBoxExample() {
+    var showDialog by remember { mutableStateOf(false) }
+    var showMessageBox by remember { mutableStateOf(false) }
+    var messageIcon by remember { mutableStateOf(MessageBoxIcon.Warning) }
+    var lastResult by remember { mutableStateOf("Result: None") }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Button(onClick = { showDialog = true }) {
+            Text("Open DialogBox...")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(
+                onClick = {
+                    messageIcon = MessageBoxIcon.Information
+                    showMessageBox = true
+                },
+                modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+            ) { Text("Info") }
+            Button(
+                onClick = {
+                    messageIcon = MessageBoxIcon.Warning
+                    showMessageBox = true
+                },
+                modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+            ) { Text("Warn") }
+            Button(
+                onClick = {
+                    messageIcon = MessageBoxIcon.Critical
+                    showMessageBox = true
+                },
+                modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+            ) { Text("Error") }
+        }
+        Text(lastResult, maxLines = 1)
+    }
+
+    if (showDialog) {
+        var findText by remember { mutableStateOf("Win9x") }
+        var matchCase by remember { mutableStateOf(false) }
+        var wholeWord by remember { mutableStateOf(false) }
+        var unfolded by remember { mutableStateOf(false) }
+        var helpClicks by remember { mutableIntStateOf(0) }
+
+        DialogBox(
+            title = "Find",
+            onDismissRequest = {
+                lastResult = "Dialog: Cancelled"
+                showDialog = false
+            },
+            buttonPlacement = DialogButtonPlacement.Trailing,
+            onDefaultAction = {
+                lastResult = "Find: \"$findText\""
+                showDialog = false
+            },
+            onHelpRequested = { helpClicks++ },
+            unfolded = unfolded,
+            unfoldedContent = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Checkbox(
+                        checked = matchCase,
+                        onCheckChange = { matchCase = it },
+                        label = { Text("Match case", mnemonic = 'c') },
+                        mnemonic = 'c',
+                    )
+                    Checkbox(
+                        checked = wholeWord,
+                        onCheckChange = { wholeWord = it },
+                        label = { Text("Match whole word only", mnemonic = 'w') },
+                        mnemonic = 'w',
+                    )
+                }
+            },
+            buttons = {
+                Button(
+                    onClick = {
+                        lastResult = "Find: \"$findText\""
+                        showDialog = false
+                    },
+                    isDefault = true,
+                    mnemonic = 'F',
+                ) { Text("Find Next", mnemonic = 'F') }
+                Button(
+                    onClick = {
+                        lastResult = "Dialog: Cancelled"
+                        showDialog = false
+                    },
+                ) { Text("Cancel") }
+                DialogUnfoldButton(
+                    label = "Options",
+                    unfolded = unfolded,
+                    onToggle = { unfolded = it },
+                    mnemonic = 'O',
+                )
+            },
+        ) {
+            val inputFocusRequester = remember { FocusRequester() }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Label(
+                    text = "Find what:",
+                    mnemonic = 'n',
+                    targetFocusRequester = inputFocusRequester,
+                )
+                TextBox(
+                    value = findText,
+                    onValueChange = { findText = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(inputFocusRequester),
+                )
+                if (helpClicks > 0) {
+                    Text("What's This? clicked ($helpClicks)")
+                }
+            }
+        }
+    }
+
+    if (showMessageBox) {
+        val (title, text, preset) = when (messageIcon) {
+            MessageBoxIcon.Information -> Triple(
+                "Information",
+                "Operation completed successfully.",
+                MessageBoxButtons.Ok,
+            )
+
+            MessageBoxIcon.Warning -> Triple(
+                "Unsaved Changes",
+                "Save changes to Document.txt before closing?",
+                MessageBoxButtons.YesNoCancel,
+            )
+
+            MessageBoxIcon.Critical -> Triple(
+                "Error",
+                "Unable to write to drive A:. Check the disk and try again.",
+                MessageBoxButtons.RetryCancel,
+            )
+
+            MessageBoxIcon.None -> Triple("Message", "Message box.", MessageBoxButtons.Ok)
+        }
+
+        MessageBox(
+            title = title,
+            message = text,
+            icon = messageIcon,
+            buttons = preset,
+            onResult = { result ->
+                lastResult = "Result: $result"
+                showMessageBox = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun PaletteWindowExample() {
+    var showPalette by remember { mutableStateOf(false) }
+    var alwaysOnTop by remember { mutableStateOf(true) }
+    val colors = remember {
+        listOf(
+            "Black" to Color(0xFF000000),
+            "Maroon" to Color(0xFF800000),
+            "Green" to Color(0xFF008000),
+            "Navy" to Color(0xFF000080),
+            "Olive" to Color(0xFF808000),
+            "Purple" to Color(0xFF800080),
+            "Teal" to Color(0xFF008080),
+            "White" to Color(0xFFFFFFFF),
+        )
+    }
+    var selectedIndex by remember { mutableIntStateOf(3) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Button(onClick = { showPalette = !showPalette }) {
+            Text(if (showPalette) "Close Palette" else "Open Palette...")
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .background(colors[selectedIndex].second)
+                    .sunkenBorder(),
+            )
+            Text("Color: ${colors[selectedIndex].first}", maxLines = 1)
+        }
+        Text(
+            text = if (alwaysOnTop) "Always on Top: On" else "Always on Top: Off",
+            maxLines = 1,
+        )
+    }
+
+    if (showPalette) {
+        PaletteWindow(
+            title = "Colors",
+            onCloseRequest = { showPalette = false },
+            resizable = true,
+            alwaysOnTop = alwaysOnTop,
+            onAlwaysOnTopChange = { alwaysOnTop = it },
+        ) {
+            WellGroup(columns = 4) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    colors.chunked(4).forEachIndexed { rowIndex, rowColors ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            rowColors.forEachIndexed { colIndex, (_, color) ->
+                                val index = rowIndex * 4 + colIndex
+                                ColorWell(
+                                    color = color,
+                                    selected = selectedIndex == index,
+                                    onClick = { selectedIndex = index },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

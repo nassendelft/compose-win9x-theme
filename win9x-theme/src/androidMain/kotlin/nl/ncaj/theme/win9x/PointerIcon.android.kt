@@ -5,3 +5,5 @@ import androidx.compose.ui.input.pointer.PointerIcon
 internal actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon.Default
 
 internal actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.Default
+
+internal actual fun southEastResizePointerIcon(): PointerIcon = PointerIcon.Default

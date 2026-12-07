@@ -8,3 +8,6 @@ internal actual fun horizontalResizePointerIcon(): PointerIcon =
 
 internal actual fun verticalResizePointerIcon(): PointerIcon =
     PointerIcon(Cursor(Cursor.N_RESIZE_CURSOR))
+
+internal actual fun southEastResizePointerIcon(): PointerIcon =
+    PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))

@@ -82,6 +82,7 @@ internal enum class WindowSystemMenuAction {
     Size,
     Minimize,
     Maximize,
+    AlwaysOnTop,
     Close,
 }
 
@@ -100,6 +101,7 @@ internal fun resolveWindowSystemMenuItems(
     minimizable: Boolean,
     maximizable: Boolean,
     closeEnabled: Boolean,
+    supportsAlwaysOnTop: Boolean = false,
 ): List<WindowSystemMenuItem> = when (style) {
     WindowStyle.Primary -> listOf(
         WindowSystemMenuItem(
@@ -150,6 +152,15 @@ internal fun resolveWindowSystemMenuItems(
                     action = WindowSystemMenuAction.Size,
                     label = "Size",
                     enabled = !isMaximized,
+                )
+            )
+        }
+        if (supportsAlwaysOnTop) {
+            add(
+                WindowSystemMenuItem(
+                    action = WindowSystemMenuAction.AlwaysOnTop,
+                    label = "Always on Top",
+                    enabled = true,
                 )
             )
         }
@@ -449,6 +460,8 @@ fun Window(
     statusBarMessage: String? = null,
     buttons: (@Composable () -> Unit)? = null,
     sizeGrip: (@Composable () -> Unit)? = null,
+    fillContentHeight: Boolean = true,
+    minHeight: Dp = 100.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Window(
@@ -457,6 +470,8 @@ fun Window(
         statusBar = statusBar,
         statusBarMessage = statusBarMessage,
         sizeGrip = sizeGrip,
+        fillContentHeight = fillContentHeight,
+        minHeight = minHeight,
         content = content,
         titleBar = {
             TitleBar(
@@ -478,6 +493,8 @@ fun Window(
     statusBar: (StatusBarScope.() -> Unit)? = null,
     statusBarMessage: String? = null,
     sizeGrip: (@Composable () -> Unit)? = null,
+    fillContentHeight: Boolean = true,
+    minHeight: Dp = 100.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -485,7 +502,7 @@ fun Window(
             .background(Win9xTheme.colorScheme.buttonFace)
             .windowBorder()
             .padding(Win9xTheme.borderWidthDp + 2.dp)
-            .defaultMinSize(minHeight = 100.dp)
+            .defaultMinSize(minHeight = minHeight)
     ) {
         titleBar()
 
@@ -497,7 +514,12 @@ fun Window(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        Box(Modifier.weight(1f)) {
+        val contentBoxModifier = if (fillContentHeight) {
+            Modifier.weight(1f)
+        } else {
+            Modifier
+        }
+        Box(contentBoxModifier) {
             content()
             if (statusBar == null && sizeGrip != null) {
                 Box(modifier = Modifier.align(Alignment.BottomEnd)) {

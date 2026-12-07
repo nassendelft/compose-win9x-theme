@@ -78,14 +78,16 @@ fun Modifier.defaultButtonBorder(pressed: Boolean = false) = composed {
                     innerEndBottom = null,
                     borderWidth = singleBorderWidthPx,
                 )
-                inset(singleBorderWidthPx) {
-                    drawWin9xBorder(
-                        outerStartTop = colorScheme.buttonHighlight,
-                        innerStartTop = colorScheme.buttonFace,
-                        outerEndBottom = colorScheme.windowFrame,
-                        innerEndBottom = colorScheme.buttonShadow,
-                        borderWidth = borderWidthPx,
-                    )
+                if (size.width > singleBorderWidthPx * 2f && size.height > singleBorderWidthPx * 2f) {
+                    inset(singleBorderWidthPx) {
+                        drawWin9xBorder(
+                            outerStartTop = colorScheme.buttonHighlight,
+                            innerStartTop = colorScheme.buttonFace,
+                            outerEndBottom = colorScheme.windowFrame,
+                            innerEndBottom = colorScheme.buttonShadow,
+                            borderWidth = borderWidthPx,
+                        )
+                    }
                 }
             }
         }

@@ -20,10 +20,17 @@ import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.Button
+import nl.ncaj.theme.win9x.controls.DialogBox
+import nl.ncaj.theme.win9x.controls.DialogButtonPlacement
+import nl.ncaj.theme.win9x.controls.DialogUnfoldButton
 import nl.ncaj.theme.win9x.controls.MenuBar
 import nl.ncaj.theme.win9x.controls.MenuItemCheckBox
 import nl.ncaj.theme.win9x.controls.MenuItemDivider
 import nl.ncaj.theme.win9x.controls.MenuItemLabel
+import nl.ncaj.theme.win9x.controls.MessageBox
+import nl.ncaj.theme.win9x.controls.MessageBoxButtons
+import nl.ncaj.theme.win9x.controls.MessageBoxIcon
+import nl.ncaj.theme.win9x.controls.PaletteWindow
 import nl.ncaj.theme.win9x.controls.Text
 import nl.ncaj.theme.win9x.controls.Window
 import nl.ncaj.theme.win9x.controls.WindowStyle
@@ -46,6 +53,8 @@ fun main() = application {
         var showResizableSecondaryWindow by remember { mutableStateOf(false) }
         var showPaletteWindow by remember { mutableStateOf(false) }
         var showCloseDisabledWindow by remember { mutableStateOf(false) }
+        var showDesktopDialogBox by remember { mutableStateOf(false) }
+        var showDesktopMessageBox by remember { mutableStateOf(false) }
 
         Window(
             title = "Win9x theme for Jetpack Compose - Component Overview",
@@ -153,6 +162,19 @@ fun main() = application {
                             selected = state.selectedItem == "closeDisabled",
                             onClick = { showCloseDisabledWindow = true },
                         )
+                        MenuItemDivider()
+                        MenuItemLabel(
+                            label = "DialogBox Window...",
+                            modifier = Modifier.menuItem("desktopDialogBox"),
+                            selected = state.selectedItem == "desktopDialogBox",
+                            onClick = { showDesktopDialogBox = true },
+                        )
+                        MenuItemLabel(
+                            label = "MessageBox Window...",
+                            modifier = Modifier.menuItem("desktopMessageBox"),
+                            selected = state.selectedItem == "desktopMessageBox",
+                            onClick = { showDesktopMessageBox = true },
+                        )
                     }
 
                     menu(title = "Help", mnemonic = 'H') { state ->
@@ -256,25 +278,64 @@ fun main() = application {
         }
 
         if (showPaletteWindow) {
-            Window(
+            var alwaysOnTop by remember { mutableStateOf(true) }
+            PaletteWindow(
                 title = "Palette",
-                style = WindowStyle.Palette,
                 resizable = true,
-                onCloseRequested = { showPaletteWindow = false },
-                windowState = rememberWindowState(
-                    size = DpSize(220.dp, 150.dp),
-                    position = WindowPosition.Aligned(Alignment.Center),
-                ),
+                alwaysOnTop = alwaysOnTop,
+                onAlwaysOnTopChange = { alwaysOnTop = it },
+                onCloseRequest = { showPaletteWindow = false },
             ) {
                 Column(
-                    modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(8.dp),
+                    modifier = Modifier.padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text("Compact palette title bar")
-                    Text("No icon, no min/max, 13x11 Close")
+                    Text("Drag anywhere; right-click title bar for Always on Top")
+                    Text(if (alwaysOnTop) "Always on Top: Enabled" else "Always on Top: Disabled")
                 }
             }
+        }
+
+        if (showDesktopDialogBox) {
+            var unfolded by remember { mutableStateOf(false) }
+            DialogBox(
+                title = "DialogBox Window",
+                onDismissRequest = { showDesktopDialogBox = false },
+                buttonPlacement = DialogButtonPlacement.Trailing,
+                onDefaultAction = { showDesktopDialogBox = false },
+                unfolded = unfolded,
+                unfoldedContent = {
+                    Text("Additional unfolded options appear below an etched divider.")
+                },
+                buttons = {
+                    Button(
+                        onClick = { showDesktopDialogBox = false },
+                        isDefault = true,
+                    ) { Text("OK") }
+                    Button(
+                        onClick = { showDesktopDialogBox = false },
+                    ) { Text("Cancel") }
+                    DialogUnfoldButton(
+                        label = "Details",
+                        unfolded = unfolded,
+                        onToggle = { unfolded = it },
+                    )
+                },
+            ) {
+                Text("Modal DialogBox with Enter/Esc routing, draggable title bar, and progressive disclosure.")
+            }
+        }
+
+        if (showDesktopMessageBox) {
+            MessageBox(
+                title = "Confirm Action",
+                message = "Save changes before closing the document?",
+                icon = MessageBoxIcon.Warning,
+                buttons = MessageBoxButtons.YesNoCancel,
+                onResult = { showDesktopMessageBox = false },
+            )
         }
 
         if (showCloseDisabledWindow) {

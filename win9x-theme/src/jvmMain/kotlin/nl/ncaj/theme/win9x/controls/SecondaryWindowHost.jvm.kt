@@ -1,0 +1,680 @@
+package nl.ncaj.theme.win9x.controls
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.awt.SwingDialog
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import nl.ncaj.theme.win9x.LocalMnemonicRegistry
+import nl.ncaj.theme.win9x.MnemonicRegistry
+import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
+import nl.ncaj.theme.win9x.win9xContextMenu
+import java.awt.Cursor
+import java.awt.Dialog
+import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.KeyboardFocusManager
+import java.awt.Toolkit
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+import javax.swing.JDialog
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import java.awt.Window as AwtWindow
+
+private enum class SecondaryDragMode {
+    PointerMove,
+    PointerResize,
+    KeyboardMove,
+    KeyboardResize,
+}
+
+@Composable
+internal actual fun SecondaryWindowHost(
+    title: String,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier,
+    style: WindowStyle,
+    modal: Boolean,
+    isActive: Boolean,
+    closeEnabled: Boolean,
+    resizable: Boolean,
+    alwaysOnTop: Boolean,
+    onAlwaysOnTopChange: ((Boolean) -> Unit)?,
+    onHelpRequested: (() -> Unit)?,
+    onKeyEvent: ((KeyEvent) -> Boolean)?,
+    minWidth: Dp,
+    maxWidth: Dp,
+    minHeight: Dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val currentOnDismiss by rememberUpdatedState(onDismissRequest)
+    val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
+    val currentCloseEnabled by rememberUpdatedState(closeEnabled)
+
+    val providedWindow = LocalAwtWindow.current
+    val owner = remember(providedWindow) {
+        providedWindow
+            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
+            ?: AwtWindow.getWindows().firstOrNull { it.isShowing }
+    }
+
+    var dragMode by remember { mutableStateOf<SecondaryDragMode?>(null) }
+    var keyboardResizeEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
+    var initialDragBounds by remember { mutableStateOf<WindowBounds?>(null) }
+    var dragCancelled by remember { mutableStateOf(false) }
+
+    var showWindowMenu by remember { mutableStateOf(false) }
+    var windowMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var barHeightPx by remember { mutableIntStateOf(0) }
+
+    var measuredContentSize by remember { mutableStateOf(IntSize.Zero) }
+    var manualSize by remember { mutableStateOf<DpSize?>(null) }
+    var anchoredPosition by remember { mutableStateOf<IntOffset?>(null) }
+
+    val mnemonicRegistry = remember { MnemonicRegistry() }
+    val dialogHolder = remember { arrayOfNulls<ComposeDialog>(1) }
+    val dragOutline = remember { DragOutlineController() }
+    DisposableEffect(dragOutline) {
+        onDispose { dragOutline.dispose() }
+    }
+
+    val minWindowSize = DpSize(minWidth, minHeight)
+
+    fun syncOutlineToBounds(bounds: WindowBounds) {
+        dragOutline.show(bounds)
+    }
+
+    fun applyBoundsToDialog(bounds: WindowBounds, updateSize: Boolean) {
+        val nextPosition = IntOffset(
+            x = bounds.x.value.roundToInt(),
+            y = bounds.y.value.roundToInt(),
+        )
+        anchoredPosition = nextPosition
+        if (updateSize) {
+            manualSize = DpSize(bounds.width, bounds.height)
+        }
+        dialogHolder[0]?.let { dialog ->
+            if (updateSize) {
+                val widthAwt = bounds.width.value.roundToInt().coerceAtLeast(1)
+                val heightAwt = bounds.height.value.roundToInt().coerceAtLeast(1)
+                if (dialog.width != widthAwt || dialog.height != heightAwt) {
+                    dialog.setSize(widthAwt, heightAwt)
+                }
+            }
+            if (dialog.x != nextPosition.x || dialog.y != nextPosition.y) {
+                dialog.setLocation(nextPosition.x, nextPosition.y)
+            }
+        }
+    }
+
+    fun cancelDrag() {
+        dragOutline.hide()
+        dragCancelled = true
+        dragMode = null
+        keyboardResizeEdge = null
+        initialDragBounds = null
+    }
+
+    fun commitKeyboardDrag() {
+        val mode = dragMode
+        val currentBounds = dragOutline.currentBounds
+        dragOutline.hide()
+        if (currentBounds != null) {
+            applyBoundsToDialog(
+                bounds = currentBounds,
+                updateSize = mode == SecondaryDragMode.KeyboardResize,
+            )
+        }
+        dragMode = null
+        keyboardResizeEdge = null
+        initialDragBounds = null
+    }
+
+    fun handlePreviewKeyEvent(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+
+        val activeDragMode = dragMode
+        if (activeDragMode != null) {
+            if (event.key == Key.Escape) {
+                cancelDrag()
+                return true
+            }
+            if (activeDragMode == SecondaryDragMode.KeyboardMove || activeDragMode == SecondaryDragMode.KeyboardResize) {
+                if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                    commitKeyboardDrag()
+                    return true
+                }
+                val step = if (event.isCtrlPressed) 1.dp else 8.dp
+                val currentBounds = dragOutline.currentBounds ?: return false
+                if (activeDragMode == SecondaryDragMode.KeyboardMove) {
+                    val moved = when (event.key) {
+                        Key.DirectionLeft -> moveWindowBounds(currentBounds, -step, 0.dp)
+                        Key.DirectionRight -> moveWindowBounds(currentBounds, step, 0.dp)
+                        Key.DirectionUp -> moveWindowBounds(currentBounds, 0.dp, -step)
+                        Key.DirectionDown -> moveWindowBounds(currentBounds, 0.dp, step)
+                        else -> return false
+                    }
+                    syncOutlineToBounds(moved)
+                    return true
+                } else {
+                    val direction = when (event.key) {
+                        Key.DirectionLeft -> WindowResizeEdge.West
+                        Key.DirectionRight -> WindowResizeEdge.East
+                        Key.DirectionUp -> WindowResizeEdge.North
+                        Key.DirectionDown -> WindowResizeEdge.South
+                        else -> return false
+                    }
+                    val targetEdge = combineKeyboardResizeEdge(keyboardResizeEdge, direction)
+                    keyboardResizeEdge = targetEdge
+                    val (deltaX, deltaY) = when (event.key) {
+                        Key.DirectionLeft -> -step to 0.dp
+                        Key.DirectionRight -> step to 0.dp
+                        Key.DirectionUp -> 0.dp to -step
+                        Key.DirectionDown -> 0.dp to step
+                        else -> 0.dp to 0.dp
+                    }
+                    val resized = resizeWindowBounds(
+                        initial = currentBounds,
+                        edge = targetEdge,
+                        deltaX = deltaX,
+                        deltaY = deltaY,
+                        minSize = minWindowSize,
+                    )
+                    syncOutlineToBounds(resized)
+                    return true
+                }
+            }
+            return false
+        }
+
+        if (event.isAltPressed && event.key == Key.Spacebar) {
+            windowMenuOffset = IntOffset(0, barHeightPx)
+            showWindowMenu = true
+            return true
+        }
+        if (event.isAltPressed && event.key == Key.F4 && currentCloseEnabled) {
+            currentOnDismiss()
+            return true
+        }
+        if (!showWindowMenu && handleMnemonicKeyEvent(event, mnemonicRegistry, allowUnmodifiedKey = false)) {
+            return true
+        }
+        return false
+    }
+
+    // Read state in the parent composition so SwingDialog.update re-runs whenever content size,
+    // manual resize, or anchored position changes.
+    val observedMeasuredSize = measuredContentSize
+    val observedManualSize = manualSize
+    val observedAnchoredPosition = anchoredPosition
+
+    fun resolveTargetDialogSize(
+        measuredPx: IntSize,
+        manual: DpSize?,
+    ): IntSize = when {
+        manual != null -> IntSize(
+            width = manual.width.value.roundToInt().coerceAtLeast(1),
+            height = manual.height.value.roundToInt().coerceAtLeast(1),
+        )
+
+        measuredPx.width > 0 && measuredPx.height > 0 -> IntSize(
+            width = ceil(measuredPx.width / density.density).toInt().coerceAtLeast(1),
+            height = ceil(measuredPx.height / density.density).toInt().coerceAtLeast(1),
+        )
+
+        else -> IntSize(
+            width = minWidth.value.roundToInt().coerceAtLeast(1),
+            height = minHeight.value.roundToInt().coerceAtLeast(1),
+        )
+    }
+
+    fun syncDialogSizeAndPosition(
+        dialog: ComposeDialog,
+        measuredPx: IntSize,
+        manual: DpSize?,
+        currentAnchor: IntOffset?,
+    ) {
+        val targetSize = resolveTargetDialogSize(measuredPx = measuredPx, manual = manual)
+        if (dialog.width != targetSize.width || dialog.height != targetSize.height) {
+            dialog.setSize(targetSize.width, targetSize.height)
+        }
+        if (currentAnchor != null) {
+            if (dialog.x != currentAnchor.x || dialog.y != currentAnchor.y) {
+                dialog.setLocation(currentAnchor.x, currentAnchor.y)
+            }
+        } else {
+            val centered = computeCenteredForOwner(
+                owner = owner,
+                windowSize = targetSize,
+            )
+            if (dialog.x != centered.x || dialog.y != centered.y) {
+                dialog.setLocation(centered.x, centered.y)
+            }
+            if (measuredPx.width > 0 && measuredPx.height > 0) {
+                anchoredPosition = centered
+            }
+        }
+    }
+
+    SwingDialog(
+        visible = true,
+        onPreviewKeyEvent = ::handlePreviewKeyEvent,
+        onKeyEvent = { event -> currentOnKeyEvent?.invoke(event) ?: false },
+        create = {
+            val modality = if (modal) {
+                Dialog.ModalityType.DOCUMENT_MODAL
+            } else {
+                Dialog.ModalityType.MODELESS
+            }
+            ComposeDialog(
+                owner = owner,
+                modalityType = modality,
+                graphicsConfiguration = owner?.graphicsConfiguration,
+            ).apply {
+                isUndecorated = true
+                isTransparent = true
+                isResizable = false
+                isAlwaysOnTop = alwaysOnTop
+                this.title = title
+                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
+                rootPane.putClientProperty("Window.shadow", java.lang.Boolean.FALSE)
+                val initialW = minWidth.value.roundToInt().coerceAtLeast(1)
+                val initialH = minHeight.value.roundToInt().coerceAtLeast(1)
+                size = Dimension(initialW, initialH)
+                val initialPos = computeCenteredForOwner(
+                    owner = owner,
+                    windowSize = IntSize(initialW, initialH),
+                )
+                setLocation(initialPos.x, initialPos.y)
+                dialogHolder[0] = this
+            }
+        },
+        dispose = { dialog ->
+            dialogHolder[0] = null
+            dialog.dispose()
+        },
+        update = { dialog ->
+            if (dialog.title != title) {
+                dialog.title = title
+            }
+            if (dialog.isAlwaysOnTop != alwaysOnTop) {
+                dialog.isAlwaysOnTop = alwaysOnTop
+            }
+            syncDialogSizeAndPosition(
+                dialog = dialog,
+                measuredPx = observedMeasuredSize,
+                manual = observedManualSize,
+                currentAnchor = observedAnchoredPosition,
+            )
+        },
+    ) {
+        val currentDialog = window
+        var isWindowFocused by remember { mutableStateOf(currentDialog.isFocused) }
+
+        DisposableEffect(currentDialog) {
+            dragOutline.attachOwner(currentDialog)
+            isWindowFocused = currentDialog.isFocused
+            val listener = object : WindowFocusListener {
+                override fun windowGainedFocus(e: WindowEvent?) {
+                    isWindowFocused = true
+                }
+
+                override fun windowLostFocus(e: WindowEvent?) {
+                    isWindowFocused = false
+                    if (dragMode == SecondaryDragMode.KeyboardMove || dragMode == SecondaryDragMode.KeyboardResize) {
+                        cancelDrag()
+                    }
+                }
+            }
+            currentDialog.addWindowFocusListener(listener)
+            onDispose {
+                dragOutline.hide()
+                currentDialog.removeWindowFocusListener(listener)
+            }
+        }
+
+        val effectiveActive = isActive && isWindowFocused
+
+        fun startPointerMove(): WindowBounds {
+            val bounds = currentDialog.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            syncOutlineToBounds(bounds)
+            dragMode = SecondaryDragMode.PointerMove
+            return bounds
+        }
+
+        fun startPointerResize(): WindowBounds {
+            val bounds = currentDialog.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            syncOutlineToBounds(bounds)
+            dragMode = SecondaryDragMode.PointerResize
+            return bounds
+        }
+
+        fun startKeyboardMode(mode: SecondaryDragMode) {
+            val bounds = currentDialog.currentWindowBounds()
+            initialDragBounds = bounds
+            dragCancelled = false
+            keyboardResizeEdge = null
+            syncOutlineToBounds(bounds)
+            dragMode = mode
+        }
+
+        val sizeGripComposable: (@Composable () -> Unit)? = if (resizable) {
+            {
+                var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
+                var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
+                SizeGrip(
+                    modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))),
+                    onDragStart = {
+                        gripStartBounds = startPointerResize()
+                        gripTotalDelta = Offset.Zero
+                    },
+                    onDrag = { delta ->
+                        if (dragCancelled || dragMode != SecondaryDragMode.PointerResize) return@SizeGrip
+                        val start = gripStartBounds ?: return@SizeGrip
+                        gripTotalDelta += delta
+                        val resized = with(density) {
+                            resizeWindowBounds(
+                                initial = start,
+                                edge = WindowResizeEdge.SouthEast,
+                                deltaX = gripTotalDelta.x.toDp(),
+                                deltaY = gripTotalDelta.y.toDp(),
+                                minSize = minWindowSize,
+                            )
+                        }
+                        syncOutlineToBounds(resized)
+                    },
+                    onDragEnd = {
+                        val finalBounds = dragOutline.currentBounds
+                        dragOutline.hide()
+                        if (!dragCancelled && dragMode == SecondaryDragMode.PointerResize && finalBounds != null) {
+                            applyBoundsToDialog(
+                                bounds = finalBounds,
+                                updateSize = true,
+                            )
+                        }
+                        dragMode = null
+                        initialDragBounds = null
+                        gripStartBounds = null
+                    },
+                    onDragCancel = {
+                        cancelDrag()
+                        gripStartBounds = null
+                    },
+                )
+            }
+        } else {
+            null
+        }
+
+        val currentManual = manualSize
+        val windowChrome: @Composable (Modifier, Boolean) -> Unit = { windowModifier, fillHeight ->
+            Window(
+                modifier = windowModifier.windowResizeHandle(
+                    enabled = resizable,
+                    handleSize = 4.dp,
+                    minSize = minWindowSize,
+                    isCancelled = { dragCancelled || dragMode != SecondaryDragMode.PointerResize },
+                    onResizeStart = { startPointerResize() },
+                    onResizeUpdate = { bounds -> syncOutlineToBounds(bounds) },
+                    onResizeEnd = { bounds ->
+                        dragOutline.hide()
+                        if (!dragCancelled && dragMode == SecondaryDragMode.PointerResize) {
+                            applyBoundsToDialog(bounds, updateSize = true)
+                        }
+                        dragMode = null
+                        initialDragBounds = null
+                    },
+                    onResizeCancel = { cancelDrag() },
+                ),
+                sizeGrip = sizeGripComposable,
+                fillContentHeight = fillHeight,
+                minHeight = minHeight,
+                titleBar = {
+                    Box {
+                        val colorScheme = Win9xTheme.colorScheme
+                        val captionColor = if (effectiveActive) colorScheme.captionText else colorScheme.inactiveCaptionText
+                        val captionStyle = if (style == WindowStyle.Palette) {
+                            Win9xTheme.typography.caption.copy(
+                                color = captionColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                            )
+                        } else {
+                            Win9xTheme.typography.caption.copy(
+                                color = captionColor,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        TitleBar(
+                            isActive = effectiveActive,
+                            style = style,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onPlaced { barHeightPx = it.size.height }
+                                .win9xContextMenu(
+                                    pass = PointerEventPass.Initial,
+                                    onOpenContextMenu = { offset ->
+                                        windowMenuOffset = offset
+                                        showWindowMenu = true
+                                    },
+                                ),
+                        ) {
+                            Text(
+                                text = title,
+                                style = captionStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .weight(1f)
+                                    .titleBarGestures(
+                                        maximizable = false,
+                                        canDrag = true,
+                                        isCancelled = { dragCancelled || dragMode != SecondaryDragMode.PointerMove },
+                                        onToggleMaximize = {},
+                                        onMoveStart = { startPointerMove() },
+                                        onMoveUpdate = { bounds -> syncOutlineToBounds(bounds) },
+                                        onMoveEnd = { bounds ->
+                                            dragOutline.hide()
+                                            if (!dragCancelled && dragMode == SecondaryDragMode.PointerMove) {
+                                                applyBoundsToDialog(bounds, updateSize = false)
+                                            }
+                                            dragMode = null
+                                            initialDragBounds = null
+                                        },
+                                        onMoveCancel = { cancelDrag() },
+                                    ),
+                            )
+
+                            WindowTitleBarButtons(
+                                onCloseClick = { if (closeEnabled) currentOnDismiss() },
+                                style = style,
+                                closeEnabled = closeEnabled,
+                                onHelpClick = onHelpRequested,
+                            )
+                        }
+
+                        if (showWindowMenu) {
+                            val items = resolveWindowSystemMenuItems(
+                                style = style,
+                                isMaximized = false,
+                                resizable = resizable,
+                                minimizable = false,
+                                maximizable = false,
+                                closeEnabled = closeEnabled,
+                                supportsAlwaysOnTop = onAlwaysOnTopChange != null,
+                            )
+                            PopupMenu(
+                                offset = windowMenuOffset,
+                                onDismissRequested = { showWindowMenu = false },
+                                menu = { menuState ->
+                                    items.forEachIndexed { index, item ->
+                                        if (item.action == WindowSystemMenuAction.Close && index > 0) {
+                                            MenuItemDivider()
+                                        }
+                                        if (item.action == WindowSystemMenuAction.AlwaysOnTop) {
+                                            MenuItemCheckBox(
+                                                label = item.label,
+                                                modifier = Modifier.menuItem(item.action),
+                                                selected = menuState.selectedItem == item.action,
+                                                checked = alwaysOnTop,
+                                                enabled = item.enabled,
+                                                onCheckChanged = { checked ->
+                                                    showWindowMenu = false
+                                                    onAlwaysOnTopChange?.invoke(checked)
+                                                },
+                                            )
+                                        } else {
+                                            MenuItemLabel(
+                                                label = item.label,
+                                                modifier = Modifier.menuItem(item.action),
+                                                selected = menuState.selectedItem == item.action,
+                                                enabled = item.enabled,
+                                                isDefault = item.isDefault,
+                                                shortcut = item.shortcut,
+                                                onClick = {
+                                                    showWindowMenu = false
+                                                    when (item.action) {
+                                                        WindowSystemMenuAction.Move -> {
+                                                            startKeyboardMode(SecondaryDragMode.KeyboardMove)
+                                                        }
+
+                                                        WindowSystemMenuAction.Size -> {
+                                                            startKeyboardMode(SecondaryDragMode.KeyboardResize)
+                                                        }
+
+                                                        WindowSystemMenuAction.Close -> {
+                                                            if (closeEnabled) currentOnDismiss()
+                                                        }
+
+                                                        else -> Unit
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                },
+                content = content,
+            )
+        }
+
+        CompositionLocalProvider(
+            LocalAwtWindow provides currentDialog,
+            LocalMnemonicRegistry provides mnemonicRegistry,
+        ) {
+            if (currentManual != null) {
+                windowChrome(modifier.fillMaxSize(), true)
+            } else {
+                Box(
+                    modifier = Modifier.wrapContentSize(
+                        unbounded = true,
+                        align = Alignment.TopStart,
+                    ),
+                ) {
+                    windowChrome(
+                        modifier
+                            .widthIn(min = minWidth, max = maxWidth)
+                            .width(IntrinsicSize.Max)
+                            .onSizeChanged { newSize ->
+                                measuredContentSize = newSize
+                                if (manualSize == null && newSize.width > 0 && newSize.height > 0) {
+                                    syncDialogSizeAndPosition(
+                                        dialog = currentDialog,
+                                        measuredPx = newSize,
+                                        manual = null,
+                                        currentAnchor = anchoredPosition,
+                                    )
+                                }
+                            },
+                        false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun computeCenteredForOwner(
+    owner: AwtWindow?,
+    windowSize: IntSize,
+): IntOffset {
+    val config = owner?.graphicsConfiguration
+        ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+    val rawBounds = config.bounds
+    val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)
+    val screenBounds = IntRect(
+        left = rawBounds.x + insets.left,
+        top = rawBounds.y + insets.top,
+        right = rawBounds.x + rawBounds.width - insets.right,
+        bottom = rawBounds.y + rawBounds.height - insets.bottom,
+    )
+    val ownerOrigin = if (owner != null && owner.isShowing) {
+        IntOffset(owner.x, owner.y)
+    } else {
+        IntOffset(screenBounds.left, screenBounds.top)
+    }
+    val ownerSize = if (owner != null && owner.isShowing) {
+        IntSize(owner.width, owner.height)
+    } else {
+        IntSize(screenBounds.width, screenBounds.height)
+    }
+    return computeCenteredWindowPosition(
+        ownerOrigin = ownerOrigin,
+        ownerSize = ownerSize,
+        windowSize = windowSize,
+        screenBounds = screenBounds,
+    )
+}
