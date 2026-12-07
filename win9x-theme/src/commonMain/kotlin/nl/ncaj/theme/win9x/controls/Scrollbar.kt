@@ -947,7 +947,11 @@ private fun horizontalMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val totalWidth = constraints.maxWidth.coerceAtLeast(0)
+        val totalWidth = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth.coerceAtLeast(0)
+        } else {
+            constraints.minWidth.coerceAtLeast(sliderSize * 2)
+        }
         val buttonWidth = sliderSize.coerceAtMost(totalWidth / 2)
         val height = constraints.constrainHeight(sliderSize)
         val decreasePlaceable = measurables[0].measure(Constraints.fixed(buttonWidth, height))
@@ -968,6 +972,21 @@ private fun horizontalMeasurePolicy(
         }
     }
 
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ) = 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ) = 0
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ) = sliderSize
+
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(
         measurables: List<IntrinsicMeasurable>,
         width: Int,
@@ -984,7 +1003,11 @@ private fun verticalMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val totalHeight = constraints.maxHeight.coerceAtLeast(0)
+        val totalHeight = if (constraints.hasBoundedHeight) {
+            constraints.maxHeight.coerceAtLeast(0)
+        } else {
+            constraints.minHeight.coerceAtLeast(sliderSize * 2)
+        }
         val buttonHeight = sliderSize.coerceAtMost(totalHeight / 2)
         val width = constraints.constrainWidth(sliderSize)
         val decreasePlaceable = measurables[0].measure(Constraints.fixed(width, buttonHeight))
@@ -1005,10 +1028,25 @@ private fun verticalMeasurePolicy(
         }
     }
 
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ) = sliderSize
+
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(
         measurables: List<IntrinsicMeasurable>,
         height: Int,
     ) = sliderSize
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ) = 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ) = 0
 }
 
 private val IntRange.size get() = if (isEmpty()) 0 else last + 1 - first

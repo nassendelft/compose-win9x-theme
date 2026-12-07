@@ -326,21 +326,78 @@ private fun SliderExample() {
 
 @Composable
 private fun ListBoxExample() {
-    var state = rememberListBoxState(itemCount = 5)
-    ListBox(
-        state = state,
-        modifier = Modifier.fillMaxSize(0.6f),
-    ) { index ->
-        val interactionSource = remember { MutableInteractionSource() }
-        Text(
-            modifier = Modifier
-                .listBoxItem(enabled = index != 2, interactionSource)
-                .fillMaxWidth()
-                .padding(4.dp),
-            text = "Value ${index + 1}",
-            enabled = index != 2,
-            selected = state.selectedIndex == index,
+    val items = remember {
+        listOf(
+            "Apple",
+            "Apricot",
+            "Banana (disabled)",
+            "Cherry",
+            "Cranberry",
+            "Date",
+            "Fig",
+            "Grape",
+            "Lemon",
+            "Mango",
         )
+    }
+    var mode by remember { mutableStateOf(ListBoxSelectionMode.Single) }
+    var enabled by remember { mutableStateOf(true) }
+    val state = rememberListBoxState(
+        itemCount = items.size,
+        defaultIndex = 0,
+        selectionMode = mode,
+    )
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        ListBox(
+            state = state,
+            enabled = enabled,
+            itemLabel = { items[it] },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) { index ->
+            val itemEnabled = index != 2
+            if (mode == ListBoxSelectionMode.Multiple) {
+                ListBoxCheckItem(
+                    text = items[index],
+                    enabled = itemEnabled,
+                )
+            } else {
+                Text(
+                    modifier = Modifier
+                        .listBoxItem(enabled = itemEnabled, label = items[index])
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    text = items[index],
+                    enabled = enabled && itemEnabled,
+                    selected = enabled && state.isSelected(index),
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OptionButton(
+                selected = mode == ListBoxSelectionMode.Single,
+                onClick = { mode = ListBoxSelectionMode.Single },
+                label = { Text("1") },
+            )
+            OptionButton(
+                selected = mode == ListBoxSelectionMode.Extended,
+                onClick = { mode = ListBoxSelectionMode.Extended },
+                label = { Text("Ext") },
+            )
+            OptionButton(
+                selected = mode == ListBoxSelectionMode.Multiple,
+                onClick = { mode = ListBoxSelectionMode.Multiple },
+                label = { Text("Multi") },
+            )
+            Checkbox(
+                checked = enabled,
+                onCheckChange = { enabled = it },
+                label = { Text("On") },
+            )
+        }
     }
 }
 
@@ -406,7 +463,6 @@ private fun SpinBoxExample() {
     }
 }
 
-@OptIn(ExperimentalResourceApi::class)
 @Composable
 private fun TreeViewExample() {
     var collapsable by remember { mutableStateOf(true) }
@@ -547,96 +603,109 @@ private fun ProgressIndicatorExample() {
 
 @Composable
 private fun DropDownListBoxExample() {
-    var expanded by remember { mutableStateOf(false) }
-    var currentValue by remember { mutableStateOf("Value") }
+    val items = remember {
+        listOf(
+            "Apple",
+            "Apricot (disabled)",
+            "Banana",
+            "Blueberry",
+            "Cherry",
+            "Cranberry",
+            "Date",
+            "Elderberry",
+            "Fig",
+            "Grape",
+            "Lemon",
+            "Mango",
+        )
+    }
     var selectedItem by remember { mutableIntStateOf(0) }
-    DropDownListBox(
-        text = currentValue,
-        expanded = expanded,
-        onExpandChange = { expanded = it },
-        modifier = Modifier.fillMaxWidth()
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        DropDownItem(
-            text = "Value",
-            selected = selectedItem == 0,
-            onSelectionChange = { if (it) selectedItem = 0 },
-            onClick = {
-                currentValue = "Value"
-                expanded = false
-            }
+        DropDownListBox(
+            items = items,
+            selectedIndex = selectedItem,
+            onItemSelected = { selectedItem = it },
+            itemEnabled = { it != 1 },
+            modifier = Modifier.fillMaxWidth(),
         )
-        DropDownItem(
-            text = "Value (disabled)",
-            selected = false,
-            onSelectionChange = {},
-            onClick = {},
-            enabled = false
-        )
-        DropDownItem(
-            text = "Longer value",
-            selected = selectedItem == 1,
-            onSelectionChange = { if (it) selectedItem = 1 },
-            onClick = {
-                currentValue = "Longer value"
-                expanded = false
-            }
+        DropDownListBox(
+            items = items,
+            selectedIndex = 0,
+            onItemSelected = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
 @Composable
 private fun ComboBoxExample() {
-    var value by remember { mutableStateOf("") }
-    var state = rememberListBoxState(itemCount = 3, defaultIndex = -1) { index -> value = "Value ${index + 1}" }
-    Column(Modifier.fillMaxSize(0.6f)) {
-        TextBox(
-            value = value,
-            onValueChange = { value = it },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+    val items = remember {
+        listOf(
+            "Apple",
+            "Apricot",
+            "Banana (disabled)",
+            "Cherry",
+            "Cranberry",
+            "Date",
+            "Fig",
+            "Grape",
+            "Lemon",
+            "Mango",
         )
-        ListBox(
-            state = state,
-            modifier = Modifier.fillMaxSize(),
-        ) { index ->
-            Text(
-                modifier = Modifier
-                    .listBoxItem(enabled = index != 1)
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                text = "Value ${index + 1}",
-                enabled = index != 1,
-                selected = state.selectedIndex == index,
-            )
-        }
     }
+    var value by remember { mutableStateOf("") }
+
+    ComboBox(
+        value = value,
+        onValueChange = { value = it },
+        items = items,
+        itemEnabled = { it != 2 },
+        visibleItemCount = 5,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
 private fun DropDownComboBoxExample() {
-    var value by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(0) }
+    val items = remember {
+        listOf(
+            "Courier New",
+            "Fixedsys (disabled)",
+            "MS Sans Serif",
+            "MS Serif",
+            "Small Fonts",
+            "Symbol",
+            "System",
+            "Tahoma",
+            "Times New Roman",
+            "Verdana",
+        )
+    }
+    var value by remember { mutableStateOf("MS Sans Serif") }
 
-    DropDownComboBox(
-        value = value,
-        onValueChange = { value = it },
-        expanded = expanded,
-        onExpandChange = { expanded = it },
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        for (index in 0 until 3) {
-            val label = "Value ${index + 1}"
-            DropDownItem(
-                text = label,
-                enabled = index != 1,
-                selected = index != 1 && selected == index,
-                onSelectionChange = { selected = index },
-                onClick = {
-                    value = "Value ${index + 1}"
-                    expanded = false
-                }
-            )
-        }
+        DropDownComboBox(
+            value = value,
+            onValueChange = { value = it },
+            items = items,
+            itemEnabled = { it != 1 },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DropDownComboBox(
+            value = "Disabled",
+            onValueChange = {},
+            items = items,
+            enabled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

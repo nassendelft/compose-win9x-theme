@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
@@ -45,6 +47,7 @@ import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.readOnlyBorder
 import nl.ncaj.theme.win9x.sunkenBorder
 import nl.ncaj.theme.win9x.win9xContextMenu
+import kotlin.math.max
 
 internal data class TextBoxVisualState(
     val backgroundColor: Color,
@@ -372,7 +375,7 @@ private fun TextBoxDecorationBox(
     val verticalAdapter = verticalScrollState?.let { rememberScrollbarAdapter(it) }
     val horizontalAdapter = horizontalScrollState?.let { rememberScrollbarAdapter(it) }
 
-    Box {
+    Box(propagateMinConstraints = true) {
         if (hasScrollbars) {
             ScrollableHost(
                 modifier = Modifier
@@ -398,20 +401,57 @@ private fun TextBoxDecorationBox(
                 }
             }
         } else {
-            Row(
+            Layout(
                 modifier = Modifier
                     .background(visual.backgroundColor)
                     .then(borderModifier),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .defaultMinSize(minWidth = 100.dp)
-                        .padding(4.dp),
-                ) {
-                    innerTextField()
+                content = {
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 100.dp)
+                            .padding(4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        innerTextField()
+                    }
+                    if (trailingCommandButton != null) {
+                        trailingCommandButton()
+                    }
+                },
+            ) { measurables, constraints ->
+                val trailingPlaceable = if (measurables.size > 1) {
+                    measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+                } else {
+                    null
                 }
-                trailingCommandButton?.invoke()
+                val trailingWidth = trailingPlaceable?.width ?: 0
+                val maxTextWidth = if (constraints.hasBoundedWidth) {
+                    (constraints.maxWidth - trailingWidth).coerceAtLeast(0)
+                } else {
+                    Constraints.Infinity
+                }
+                val minTextWidth = (constraints.minWidth - trailingWidth)
+                    .coerceAtLeast(0)
+                    .coerceAtMost(maxTextWidth)
+                val textPlaceable = measurables[0].measure(
+                    constraints.copy(
+                        minWidth = minTextWidth,
+                        maxWidth = maxTextWidth,
+                        minHeight = 0,
+                    ),
+                )
+                val totalWidth = (textPlaceable.width + trailingWidth)
+                    .coerceIn(constraints.minWidth, constraints.maxWidth)
+                val totalHeight = max(textPlaceable.height, trailingPlaceable?.height ?: 0)
+                    .coerceIn(constraints.minHeight, constraints.maxHeight)
+                layout(totalWidth, totalHeight) {
+                    val textY = (totalHeight - textPlaceable.height) / 2
+                    textPlaceable.placeRelative(0, textY)
+                    if (trailingPlaceable != null) {
+                        val trailingY = (totalHeight - trailingPlaceable.height) / 2
+                        trailingPlaceable.placeRelative(totalWidth - trailingPlaceable.width, trailingY)
+                    }
+                }
             }
         }
 
