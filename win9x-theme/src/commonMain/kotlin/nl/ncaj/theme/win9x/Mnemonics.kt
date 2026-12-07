@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -27,7 +28,7 @@ import androidx.compose.ui.text.style.TextDecoration
 
 /**
  * Formats [text] with an underline on the first character matching [mnemonic] (case-insensitive),
- * following Windows 95 access-key conventions (HIG Ch. 4, Ch. 7, App. B).
+ * following Windows 9x access-key conventions.
  */
 fun formatMnemonicText(
     text: String,
@@ -101,6 +102,18 @@ class MnemonicRegistry {
     )
 
     private val entries = LinkedHashMap<Any, Entry>()
+    private val suppressionTokens = LinkedHashSet<Any>()
+
+    val isSuppressed: Boolean
+        get() = suppressionTokens.isNotEmpty()
+
+    fun suppress(token: Any) {
+        suppressionTokens.add(token)
+    }
+
+    fun unsuppress(token: Any) {
+        suppressionTokens.remove(token)
+    }
 
     fun register(
         token: Any,
@@ -120,6 +133,7 @@ class MnemonicRegistry {
     }
 
     fun dispatch(character: Char): Boolean {
+        if (isSuppressed) return false
         val target = character.uppercaseChar()
         val match = entries.values.firstOrNull { it.enabled && it.key == target } ?: return false
         match.onTrigger()
@@ -134,9 +148,10 @@ internal fun handleMnemonicKeyEvent(
     registry: MnemonicRegistry,
     allowUnmodifiedKey: Boolean,
 ): Boolean {
+    if (registry.isSuppressed) return false
     if (event.type != KeyEventType.KeyDown) return false
     if (event.isCtrlPressed || event.isMetaPressed) return false
-    if (!event.isAltPressed && !allowUnmodifiedKey) return false
+    if (!allowUnmodifiedKey && (!event.isAltPressed || event.isShiftPressed)) return false
     val mnemonicChar = keyToMnemonicChar(event.key) ?: return false
     return registry.dispatch(mnemonicChar)
 }

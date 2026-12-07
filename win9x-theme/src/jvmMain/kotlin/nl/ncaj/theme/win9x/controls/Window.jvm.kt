@@ -52,7 +52,10 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.LocalMnemonicRegistry
+import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.drawDashFocus
+import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Cursor
 import java.awt.event.WindowEvent
@@ -100,6 +103,7 @@ fun Window(
     var barHeight by remember { mutableStateOf(18.dp) }
     var altPressedAlone by remember { mutableStateOf(false) }
     val menuBarHostController = remember { MenuBarHostController() }
+    val mnemonicRegistry = remember { MnemonicRegistry() }
 
     val dragWindowState = remember {
         WindowState(
@@ -232,6 +236,9 @@ fun Window(
             onCloseRequested()
             return true
         }
+        if (!showWindowMenu && handleMnemonicKeyEvent(event, mnemonicRegistry, allowUnmodifiedKey = false)) {
+            return true
+        }
         return false
     }
 
@@ -345,6 +352,7 @@ fun Window(
         CompositionLocalProvider(
             LocalAwtWindow provides window,
             LocalMenuBarHostController provides menuBarHostController,
+            LocalMnemonicRegistry provides mnemonicRegistry,
         ) {
             Window(
                 modifier = modifier.windowResizeHandle(

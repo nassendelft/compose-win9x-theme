@@ -12,6 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import nl.ncaj.compose.resource.ico.IcoImage
 import nl.ncaj.compose.resource.ico.IcoResource
@@ -45,19 +49,35 @@ fun Overview(
         @Composable { ExampleItem("ComboBox") { ComboBoxExample() } },
         @Composable { ExampleItem("DropDownComboBox") { DropDownComboBoxExample() } },
         @Composable { ExampleItem("ListView") { ListViewExample() } },
+        @Composable { ExampleItem("Label") { LabelExample() } },
+        @Composable { ExampleItem("Tooltip") { TooltipExample() } },
+        @Composable { ExampleItem("Well") { WellExample() } },
+        @Composable { ExampleItem("Shortcut Key") { ShortcutKeyInputExample() } },
     ).chunked(itemsPerRow)
 
-    ScrollableHost(
-        modifier = modifier.sunkenBorder(),
-        verticalScrollbarAdapter = verticalScrollbarAdapter,
-    ) {
-        LazyColumn(
-            state = state,
-            horizontalAlignment = Alignment.CenterHorizontally
+    val scrollContent: @Composable () -> Unit = {
+        ScrollableHost(
+            modifier = Modifier.fillMaxSize().sunkenBorder(),
+            verticalScrollbarAdapter = verticalScrollbarAdapter,
         ) {
-            exampleItems.forEach { items ->
-                item { Row { items.forEach { item -> item() } } }
+            LazyColumn(
+                state = state,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                exampleItems.forEach { items ->
+                    item { Row { items.forEach { item -> item() } } }
+                }
             }
+        }
+    }
+
+    if (LocalMnemonicRegistry.current != null) {
+        Box(modifier = modifier) {
+            scrollContent()
+        }
+    } else {
+        MnemonicScope(modifier = modifier) {
+            scrollContent()
         }
     }
 }
@@ -881,5 +901,143 @@ private fun ListViewExample() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LabelExample() {
+    var userName by remember { mutableStateOf("Administrator") }
+    val fieldFocusRequester = remember { FocusRequester() }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Label(
+            text = "User name:",
+            mnemonic = 'U',
+            targetFocusRequester = fieldFocusRequester,
+        )
+        TextBox(
+            value = userName,
+            onValueChange = { userName = it },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(fieldFocusRequester),
+        )
+        Label(
+            text = "Disabled label (Alt+D)",
+            mnemonic = 'D',
+            enabled = false,
+        )
+        Text("Press Alt+U to focus the field.")
+    }
+}
+
+@Composable
+private fun TooltipExample() {
+    var lastAction by remember { mutableStateOf("Hover a button") }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.Start,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        TooltipGroup {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TooltipBox(tooltip = "Cut (Ctrl+X)") {
+                    Button(onClick = { lastAction = "Cut" }) {
+                        Text("Cut")
+                    }
+                }
+                TooltipBox(tooltip = "Copy (Ctrl+C)") {
+                    Button(onClick = { lastAction = "Copy" }) {
+                        Text("Copy")
+                    }
+                }
+                TooltipBox(tooltip = "Paste (Ctrl+V)") {
+                    Button(onClick = { lastAction = "Paste" }) {
+                        Text("Paste")
+                    }
+                }
+            }
+        }
+        Text(lastAction)
+        Text("Move across buttons for instant handoff.")
+    }
+}
+
+@Composable
+private fun WellExample() {
+    val swatches = remember {
+        listOf(
+            "Black" to Color(0xFF000000),
+            "Maroon" to Color(0xFF800000),
+            "Green" to Color(0xFF008000),
+            "Navy" to Color(0xFF000080),
+            "Teal" to Color(0xFF008080),
+            "Disabled" to Color(0xFF800080),
+            "Red" to Color(0xFFFF0000),
+            "Yellow" to Color(0xFFFFFF00),
+        )
+    }
+    var selectedIndex by remember { mutableIntStateOf(3) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        WellGroup(columns = 4) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                swatches.chunked(4).forEachIndexed { rowIndex, rowSwatches ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rowSwatches.forEachIndexed { colIndex, (_, color) ->
+                            val index = rowIndex * 4 + colIndex
+                            ColorWell(
+                                color = color,
+                                selected = selectedIndex == index,
+                                enabled = index != 5,
+                                onClick = { selectedIndex = index },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Text("Selected: ${swatches[selectedIndex].first}")
+    }
+}
+
+@Composable
+private fun ShortcutKeyInputExample() {
+    var shortcut by remember {
+        mutableStateOf<ShortcutKey?>(ShortcutKey(key = Key.K, ctrl = true, alt = true))
+    }
+    val inputFocusRequester = remember { FocusRequester() }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Label(
+            text = "Shortcut key:",
+            mnemonic = 'K',
+            targetFocusRequester = inputFocusRequester,
+        )
+        ShortcutKeyInput(
+            shortcut = shortcut,
+            onShortcutChange = { shortcut = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(inputFocusRequester),
+        )
+        ShortcutKeyInput(
+            shortcut = ShortcutKey(key = Key.F1),
+            onShortcutChange = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("Type a combo or Backspace to clear.")
     }
 }
