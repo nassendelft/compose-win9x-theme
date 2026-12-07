@@ -20,6 +20,7 @@ import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.Button
+import nl.ncaj.theme.win9x.controls.Checkbox
 import nl.ncaj.theme.win9x.controls.DialogBox
 import nl.ncaj.theme.win9x.controls.DialogButtonPlacement
 import nl.ncaj.theme.win9x.controls.DialogUnfoldButton
@@ -31,9 +32,15 @@ import nl.ncaj.theme.win9x.controls.MessageBox
 import nl.ncaj.theme.win9x.controls.MessageBoxButtons
 import nl.ncaj.theme.win9x.controls.MessageBoxIcon
 import nl.ncaj.theme.win9x.controls.PaletteWindow
+import nl.ncaj.theme.win9x.controls.PropertySheet
+import nl.ncaj.theme.win9x.controls.PropertySheetPage
 import nl.ncaj.theme.win9x.controls.Text
 import nl.ncaj.theme.win9x.controls.Window
 import nl.ncaj.theme.win9x.controls.WindowStyle
+import nl.ncaj.theme.win9x.controls.Wizard
+import nl.ncaj.theme.win9x.controls.WizardStep
+import nl.ncaj.theme.win9x.controls.contextHelp
+import nl.ncaj.theme.win9x.controls.rememberContextHelpController
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @OptIn(ExperimentalResourceApi::class)
@@ -55,6 +62,8 @@ fun main() = application {
         var showCloseDisabledWindow by remember { mutableStateOf(false) }
         var showDesktopDialogBox by remember { mutableStateOf(false) }
         var showDesktopMessageBox by remember { mutableStateOf(false) }
+        var showDesktopPropertySheet by remember { mutableStateOf(false) }
+        var showDesktopWizard by remember { mutableStateOf(false) }
 
         Window(
             title = "Win9x theme for Jetpack Compose - Component Overview",
@@ -174,6 +183,18 @@ fun main() = application {
                             modifier = Modifier.menuItem("desktopMessageBox"),
                             selected = state.selectedItem == "desktopMessageBox",
                             onClick = { showDesktopMessageBox = true },
+                        )
+                        MenuItemLabel(
+                            label = "PropertySheet Window...",
+                            modifier = Modifier.menuItem("desktopPropertySheet"),
+                            selected = state.selectedItem == "desktopPropertySheet",
+                            onClick = { showDesktopPropertySheet = true },
+                        )
+                        MenuItemLabel(
+                            label = "Wizard Window...",
+                            modifier = Modifier.menuItem("desktopWizard"),
+                            selected = state.selectedItem == "desktopWizard",
+                            onClick = { showDesktopWizard = true },
                         )
                     }
 
@@ -335,6 +356,55 @@ fun main() = application {
                 icon = MessageBoxIcon.Warning,
                 buttons = MessageBoxButtons.YesNoCancel,
                 onResult = { showDesktopMessageBox = false },
+            )
+        }
+
+        if (showDesktopPropertySheet) {
+            var committedAutoSave by remember { mutableStateOf(true) }
+            var draftAutoSave by remember { mutableStateOf(committedAutoSave) }
+            val helpController = rememberContextHelpController()
+            PropertySheet(
+                objectName = "Workspace",
+                pages = listOf(
+                    PropertySheetPage(title = "General", mnemonic = 'G') {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Checkbox(
+                                checked = draftAutoSave,
+                                onCheckChange = { draftAutoSave = it },
+                                modifier = Modifier.contextHelp("Automatically saves open documents every 5 minutes."),
+                                label = { Text("Enable auto-save") },
+                            )
+                            Text("Click ? in the title bar or right-click the checkbox for contextual help.")
+                        }
+                    },
+                    PropertySheetPage(title = "Advanced", mnemonic = 'A') {
+                        Text("Advanced workspace settings.")
+                    },
+                ),
+                hasChanges = draftAutoSave != committedAutoSave,
+                onApply = { committedAutoSave = draftAutoSave },
+                onOk = {
+                    committedAutoSave = draftAutoSave
+                    showDesktopPropertySheet = false
+                },
+                onCancel = { showDesktopPropertySheet = false },
+                contextHelpController = helpController,
+            )
+        }
+
+        if (showDesktopWizard) {
+            Wizard(
+                title = "Setup Wizard",
+                steps = listOf(
+                    WizardStep(title = "Welcome") {
+                        Text("This wizard guides you through configuring a sample component.")
+                    },
+                    WizardStep(title = "Confirmation") {
+                        Text("Click Finish to complete setup, or Back to review.")
+                    },
+                ),
+                onFinish = { showDesktopWizard = false },
+                onCancel = { showDesktopWizard = false },
             )
         }
 

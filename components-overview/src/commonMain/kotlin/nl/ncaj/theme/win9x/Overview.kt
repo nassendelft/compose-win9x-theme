@@ -58,6 +58,8 @@ fun Overview(
         @Composable { ExampleItem("SplitPane") { SplitPaneExample() } },
         @Composable { ExampleItem("Dialog & Message") { DialogAndMessageBoxExample() } },
         @Composable { ExampleItem("PaletteWindow") { PaletteWindowExample() } },
+        @Composable { ExampleItem("PropertySheet") { PropertySheetExample() } },
+        @Composable { ExampleItem("Wizard & Help") { WizardAndContextHelpExample() } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -1491,6 +1493,234 @@ private fun PaletteWindowExample() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PropertySheetExample() {
+    var showSheet by remember { mutableStateOf(false) }
+    var committedName by remember { mutableStateOf("Windows Standard") }
+    var committedShowTooltips by remember { mutableStateOf(true) }
+    var committedFontSize by remember { mutableIntStateOf(8) }
+    var lastStatus by remember { mutableStateOf("Theme: Windows Standard") }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Button(onClick = { showSheet = true }) {
+            Text("Properties...")
+        }
+        Text(lastStatus, maxLines = 1)
+        Text(
+            text = "Tooltips: ${if (committedShowTooltips) "On" else "Off"} (${committedFontSize}pt)",
+            maxLines = 1,
+        )
+    }
+
+    if (showSheet) {
+        var draftName by remember { mutableStateOf(committedName) }
+        var draftShowTooltips by remember { mutableStateOf(committedShowTooltips) }
+        var draftFontSize by remember { mutableIntStateOf(committedFontSize) }
+        val helpController = rememberContextHelpController()
+
+        val hasChanges = draftName != committedName ||
+            draftShowTooltips != committedShowTooltips ||
+            draftFontSize != committedFontSize
+
+        fun commitChanges() {
+            committedName = draftName
+            committedShowTooltips = draftShowTooltips
+            committedFontSize = draftFontSize
+            lastStatus = "Theme: $committedName"
+        }
+
+        val pages = listOf(
+            PropertySheetPage(
+                title = "General",
+                mnemonic = 'G',
+            ) {
+                val nameFocus = remember { FocusRequester() }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Label(
+                        text = "Scheme name:",
+                        mnemonic = 'n',
+                        targetFocusRequester = nameFocus,
+                    )
+                    TextBox(
+                        value = draftName,
+                        onValueChange = { draftName = it },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(nameFocus)
+                            .contextHelp("Specifies the name of the active Windows 9x color and typography scheme."),
+                    )
+                    Checkbox(
+                        checked = draftShowTooltips,
+                        onCheckChange = { draftShowTooltips = it },
+                        mnemonic = 't',
+                        modifier = Modifier.contextHelp("Shows pop-up tooltip descriptions when hovering over toolbar buttons."),
+                        label = { Text("Show toolbar tooltips", mnemonic = 't') },
+                    )
+                    Text("Tip: Click ? or press Shift+F1, then click a control for help.")
+                }
+            },
+            PropertySheetPage(
+                title = "Appearance",
+                mnemonic = 'p',
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Base UI font size (pt):")
+                    SpinBox(
+                        value = draftFontSize,
+                        onValueChange = { draftFontSize = it },
+                        range = 7..14,
+                        modifier = Modifier.contextHelp("Sets the point size used for standard window labels, menus, and buttons."),
+                    )
+                    Text("Use Apply to save without closing, or Close with edits to confirm.")
+                }
+            },
+        )
+
+        PropertySheet(
+            objectName = "Display",
+            pages = pages,
+            hasChanges = hasChanges,
+            onApply = {
+                commitChanges()
+                lastStatus = "Applied: $committedName"
+            },
+            onOk = {
+                commitChanges()
+                showSheet = false
+            },
+            onCancel = {
+                showSheet = false
+            },
+            contextHelpController = helpController,
+        )
+    }
+}
+
+@Composable
+private fun WizardAndContextHelpExample() {
+    var showWizard by remember { mutableStateOf(false) }
+    var wizardStatus by remember { mutableStateOf("Wizard: Not run") }
+    var sampleEnabled by remember { mutableStateOf(true) }
+    val inlineHelpController = rememberContextHelpController()
+
+    ContextHelpScope(
+        controller = inlineHelpController,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Button(onClick = { showWizard = true }) {
+                Text("Open Wizard...")
+            }
+            Text(wizardStatus, maxLines = 1)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = { inlineHelpController.toggleHelpMode() },
+                    modifier = Modifier.defaultMinSize(minWidth = 24.dp),
+                ) {
+                    Text(if (inlineHelpController.isHelpModeActive) "? On" else "?")
+                }
+                Checkbox(
+                    checked = sampleEnabled,
+                    onCheckChange = { sampleEnabled = it },
+                    modifier = Modifier.contextHelp(
+                        "Right-click for \"What's This?\", press F1 while focused, or click ? then click here."
+                    ),
+                    label = { Text("Help Target") },
+                )
+            }
+        }
+    }
+
+    if (showWizard) {
+        var printerName by remember { mutableStateOf("HP LaserJet 4") }
+        var selectedPort by remember { mutableIntStateOf(0) }
+        var setAsDefault by remember { mutableStateOf(true) }
+        val ports = listOf("LPT1: Printer Port", "COM1: Serial Port", "FILE: Creates a file on disk")
+
+        val steps = listOf(
+            WizardStep(
+                title = "Welcome to the Add Printer Wizard",
+                content = {
+                    Text("This wizard helps you set up a new printer on your computer.")
+                    Text("Click Next to continue, or Cancel to exit without making changes.")
+                },
+            ),
+            WizardStep(
+                title = "Printer Name and Port",
+                canGoNext = printerName.isNotBlank(),
+                content = {
+                    val nameFocus = remember { FocusRequester() }
+                    Label(
+                        text = "Printer name:",
+                        mnemonic = 'P',
+                        targetFocusRequester = nameFocus,
+                    )
+                    TextBox(
+                        value = printerName,
+                        onValueChange = { printerName = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
+                    )
+                    Text("Available ports:")
+                    OptionButtonGroup {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ports.forEachIndexed { index, port ->
+                                OptionButton(
+                                    selected = selectedPort == index,
+                                    onClick = { selectedPort = index },
+                                    label = { Text(port) },
+                                )
+                            }
+                        }
+                    }
+                },
+            ),
+            WizardStep(
+                title = "Completing the Add Printer Wizard",
+                content = {
+                    Text("Ready to install \"$printerName\" on ${ports[selectedPort]}.")
+                    Checkbox(
+                        checked = setAsDefault,
+                        onCheckChange = { setAsDefault = it },
+                        label = { Text("Set as default printer") },
+                    )
+                    Text("Click Finish to complete setup.")
+                },
+            ),
+        )
+
+        Wizard(
+            title = "Add Printer Wizard",
+            steps = steps,
+            onFinish = {
+                wizardStatus = "Added: $printerName"
+                showWizard = false
+            },
+            onCancel = {
+                wizardStatus = "Wizard: Cancelled"
+                showWizard = false
+            },
+        )
     }
 }
 

@@ -7,3 +7,5 @@ internal actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon.Def
 internal actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.Default
 
 internal actual fun southEastResizePointerIcon(): PointerIcon = PointerIcon.Default
+
+internal actual fun helpPointerIcon(): PointerIcon = PointerIcon.Hand

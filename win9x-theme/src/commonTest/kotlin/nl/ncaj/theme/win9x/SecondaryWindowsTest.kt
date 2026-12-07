@@ -1,21 +1,28 @@
 package nl.ncaj.theme.win9x
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.controls.ContextHelpController
+import nl.ncaj.theme.win9x.controls.ContextHelpTarget
 import nl.ncaj.theme.win9x.controls.MessageBoxButtons
 import nl.ncaj.theme.win9x.controls.MessageBoxResult
 import nl.ncaj.theme.win9x.controls.PaletteWindowState
 import nl.ncaj.theme.win9x.controls.WindowStyle
 import nl.ncaj.theme.win9x.controls.WindowSystemMenuAction
 import nl.ncaj.theme.win9x.controls.computeCenteredWindowPosition
+import nl.ncaj.theme.win9x.controls.findBestHelpTarget
+import nl.ncaj.theme.win9x.controls.formatPropertySheetTitle
 import nl.ncaj.theme.win9x.controls.formatUnfoldLabel
 import nl.ncaj.theme.win9x.controls.resolveMessageBoxButtons
 import nl.ncaj.theme.win9x.controls.resolveMessageBoxCancelResult
 import nl.ncaj.theme.win9x.controls.resolvePaletteMaxSize
 import nl.ncaj.theme.win9x.controls.resolveWindowSystemMenuItems
+import nl.ncaj.theme.win9x.controls.resolveWizardNavigationState
+import nl.ncaj.theme.win9x.controls.stepWizardIndex
 import nl.ncaj.theme.win9x.vector.Win9xMessageBoxIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -198,5 +205,101 @@ class SecondaryWindowsTest {
             screenBounds = screen,
         )
         assertEquals(IntOffset(980, 520), clamped)
+    }
+
+    @Test
+    fun propertySheetTitleAppendsProperties() {
+        assertEquals("Display Properties", formatPropertySheetTitle("Display"))
+        assertEquals("Properties", formatPropertySheetTitle("   "))
+    }
+
+    @Test
+    fun contextHelpControllerAndTargetHitTesting() {
+        val controller = ContextHelpController()
+        assertFalse(controller.isHelpModeActive)
+        assertNull(controller.activeEntry)
+
+        controller.enterHelpMode()
+        assertTrue(controller.isHelpModeActive)
+
+        val outer = ContextHelpTarget("outer", "Outer container", Rect(0f, 0f, 200f, 100f))
+        val inner = ContextHelpTarget("inner", "Inner checkbox", Rect(20f, 20f, 100f, 44f))
+        val empty = ContextHelpTarget("empty", "Hidden", Rect.Zero)
+
+        val nestedHit = findBestHelpTarget(listOf(outer, inner, empty), 50f, 30f)
+        assertEquals("Inner checkbox", nestedHit?.text)
+
+        val outerHit = findBestHelpTarget(listOf(outer, inner, empty), 180f, 80f)
+        assertEquals("Outer container", outerHit?.text)
+
+        assertNull(findBestHelpTarget(listOf(outer, inner, empty), 250f, 30f))
+
+        controller.showHelp("Inner checkbox", IntRect(20, 20, 100, 44))
+        assertFalse(controller.isHelpModeActive)
+        assertEquals("Inner checkbox", controller.activeEntry?.text)
+
+        controller.dismissHelp()
+        assertNull(controller.activeEntry)
+
+        controller.toggleHelpMode()
+        assertTrue(controller.isHelpModeActive)
+        controller.toggleHelpMode()
+        assertFalse(controller.isHelpModeActive)
+    }
+
+    @Test
+    fun wizardNavigationStateResolvesStepsAndClamping() {
+        val step0 = resolveWizardNavigationState(
+            stepIndex = 0,
+            stepCount = 3,
+            canGoBack = true,
+            canGoNext = true,
+            canFinish = true,
+        )
+        assertFalse(step0.backEnabled)
+        assertFalse(step0.isLastStep)
+        assertEquals("Next >", step0.primaryLabel)
+        assertEquals('N', step0.primaryMnemonic)
+        assertTrue(step0.primaryEnabled)
+
+        val step1Blocked = resolveWizardNavigationState(
+            stepIndex = 1,
+            stepCount = 3,
+            canGoBack = true,
+            canGoNext = false,
+            canFinish = true,
+        )
+        assertTrue(step1Blocked.backEnabled)
+        assertFalse(step1Blocked.isLastStep)
+        assertEquals("Next >", step1Blocked.primaryLabel)
+        assertFalse(step1Blocked.primaryEnabled)
+
+        val step2Last = resolveWizardNavigationState(
+            stepIndex = 2,
+            stepCount = 3,
+            canGoBack = true,
+            canGoNext = false,
+            canFinish = true,
+        )
+        assertTrue(step2Last.backEnabled)
+        assertTrue(step2Last.isLastStep)
+        assertEquals("Finish", step2Last.primaryLabel)
+        assertEquals('F', step2Last.primaryMnemonic)
+        assertTrue(step2Last.primaryEnabled)
+
+        val empty = resolveWizardNavigationState(
+            stepIndex = 0,
+            stepCount = 0,
+            canGoBack = true,
+            canGoNext = true,
+            canFinish = true,
+        )
+        assertFalse(empty.backEnabled)
+        assertFalse(empty.primaryEnabled)
+
+        assertEquals(0, stepWizardIndex(0, -1, 3))
+        assertEquals(1, stepWizardIndex(0, +1, 3))
+        assertEquals(2, stepWizardIndex(2, +1, 3))
+        assertEquals(0, stepWizardIndex(0, +1, 0))
     }
 }

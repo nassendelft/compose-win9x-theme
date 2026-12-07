@@ -7,3 +7,5 @@ internal expect fun horizontalResizePointerIcon(): PointerIcon
 internal expect fun verticalResizePointerIcon(): PointerIcon
 
 internal expect fun southEastResizePointerIcon(): PointerIcon
+
+internal expect fun helpPointerIcon(): PointerIcon

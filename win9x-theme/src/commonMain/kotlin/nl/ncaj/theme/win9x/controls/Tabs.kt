@@ -35,6 +35,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
@@ -409,6 +411,32 @@ private class TabMeasurePolicy(
     private val edgeInsetPx: Int,
     private val seamOverlapPx: Int,
 ) : MeasurePolicy {
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ): Int {
+        if (measurables.isEmpty()) return 0
+        val contentMeasurable = measurables.last()
+        val tabMeasurables = measurables.subList(0, measurables.size - 1)
+        val widestTab = tabMeasurables.maxOfOrNull { it.minIntrinsicWidth(height) } ?: 0
+        return max(widestTab + edgeInsetPx * 2, contentMeasurable.minIntrinsicWidth(height))
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ): Int {
+        if (measurables.isEmpty()) return 0
+        val contentMeasurable = measurables.last()
+        val tabMeasurables = measurables.subList(0, measurables.size - 1)
+        val tabsWidth = if (tabMeasurables.isEmpty()) {
+            0
+        } else {
+            tabMeasurables.sumOf { it.maxIntrinsicWidth(height) } + edgeInsetPx * 2
+        }
+        return max(tabsWidth, contentMeasurable.maxIntrinsicWidth(height))
+    }
+
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
