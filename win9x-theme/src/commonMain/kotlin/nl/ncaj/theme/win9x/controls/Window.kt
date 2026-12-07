@@ -446,6 +446,7 @@ fun Window(
     icon: @Composable (() -> Unit)? = null,
     menuBar: (@Composable () -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
+    statusBarMessage: String? = null,
     buttons: (@Composable () -> Unit)? = null,
     sizeGrip: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -454,6 +455,7 @@ fun Window(
         modifier = modifier,
         menuBar = menuBar,
         statusBar = statusBar,
+        statusBarMessage = statusBarMessage,
         sizeGrip = sizeGrip,
         content = content,
         titleBar = {
@@ -474,6 +476,7 @@ fun Window(
     modifier: Modifier = Modifier,
     menuBar: (@Composable () -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
+    statusBarMessage: String? = null,
     sizeGrip: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -506,6 +509,7 @@ fun Window(
         statusBar?.let {
             Spacer(modifier = Modifier.height(2.dp))
             StatusBar(
+                message = statusBarMessage,
                 sizeGrip = sizeGrip,
                 content = it,
             )

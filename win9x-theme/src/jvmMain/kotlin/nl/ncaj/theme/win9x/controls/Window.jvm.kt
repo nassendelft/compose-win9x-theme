@@ -86,6 +86,7 @@ fun Window(
     icon: @Composable (() -> Unit)? = null,
     menuBar: @Composable (() -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
+    statusBarMessage: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var dragMode by remember { mutableStateOf<WindowDragMode?>(null) }
@@ -364,6 +365,7 @@ fun Window(
                 ),
                 menuBar = menuBar,
                 statusBar = statusBar,
+                statusBarMessage = statusBarMessage,
                 sizeGrip = gripComposable,
                 content = content,
                 titleBar = {

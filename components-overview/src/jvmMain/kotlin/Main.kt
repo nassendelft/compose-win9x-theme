@@ -38,6 +38,7 @@ fun main() = application {
         var closeEnabled by remember { mutableStateOf(true) }
         var showIcon by remember { mutableStateOf(true) }
         var showStatusBar by remember { mutableStateOf(true) }
+        var showTempStatusMessage by remember { mutableStateOf(false) }
         var showSizeGrip by remember { mutableStateOf(true) }
 
         var showAboutDialog by remember { mutableStateOf(false) }
@@ -112,6 +113,14 @@ fun main() = application {
                             onCheckChanged = { showStatusBar = it },
                         )
                         MenuItemCheckBox(
+                            label = "Temporary Status Message",
+                            mnemonic = 'T',
+                            modifier = Modifier.menuItem("tempStatusMessage"),
+                            selected = state.selectedItem == "tempStatusMessage",
+                            checked = showTempStatusMessage,
+                            onCheckChanged = { showTempStatusMessage = it },
+                        )
+                        MenuItemCheckBox(
                             label = "Show Size Grip",
                             mnemonic = 'G',
                             modifier = Modifier.menuItem("showSizeGrip"),
@@ -158,10 +167,18 @@ fun main() = application {
                     }
                 }
             },
+            statusBarMessage = if (showTempStatusMessage) {
+                "Temporary single-pane status message — uncheck in Window menu to restore panes."
+            } else {
+                null
+            },
             statusBar = if (showStatusBar) {
                 {
                     segment(weight = 1f) {
                         Text("Ready")
+                    }
+                    segment {
+                        Text("CAPS")
                     }
                 }
             } else {

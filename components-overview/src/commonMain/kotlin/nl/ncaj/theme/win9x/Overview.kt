@@ -2,10 +2,8 @@ package nl.ncaj.theme.win9x
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,7 +18,6 @@ import nl.ncaj.compose.resource.ico.IcoResource
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.*
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @Composable
 fun Overview(
@@ -467,31 +464,29 @@ private fun SpinBoxExample() {
 private fun TreeViewExample() {
     var collapsable by remember { mutableStateOf(true) }
     var showRelationship by remember { mutableStateOf(true) }
+    val treeState = rememberTreeViewState(initialSelectedKey = "Value 1")
 
     fun TreeViewScope.labelItem(
         label: String,
         enabled: Boolean = true,
-        children: (TreeViewScope.() -> Unit)? = null
-    ) = item(label, children) {
-        val interactionSource = remember { MutableInteractionSource() }
+        children: (TreeViewScope.() -> Unit)? = null,
+    ) = item(key = label, children = children, label = label, enabled = enabled) {
         TreeViewItem(
             label = label,
             enabled = enabled,
-            interactionSource = interactionSource,
             leadingIcon = {
                 IcoImage(
                     resource = Res.ico.directory_open,
                     contentDescription = null,
-                    modifier = Modifier.focusable(interactionSource = interactionSource),
-                    colorFilter = Win9xOverlayColorFilter(interactionSource)
+                    colorFilter = Win9xOverlayColorFilter(selected = enabled && treeState.selectedKey == label),
                 )
             },
-            onClick = { },
         )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TreeView(
+            state = treeState,
             collapsable = collapsable,
             showRelationship = showRelationship,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -525,18 +520,18 @@ private fun TreeViewExample() {
             }
         }
         Row(
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 4.dp),
         ) {
             Checkbox(
                 checked = collapsable,
                 onCheckChange = { collapsable = it },
-                label = { Text("Collapsable") }
+                label = { Text("Collapsable") },
             )
             Spacer(Modifier.width(4.dp))
             Checkbox(
                 checked = showRelationship,
                 onCheckChange = { showRelationship = it },
-                label = { Text("Relationship") }
+                label = { Text("Relationship") },
             )
         }
     }
@@ -709,132 +704,179 @@ private fun DropDownComboBoxExample() {
     }
 }
 
-enum class ListViewState { LargeIcon, SmallIcon, List, Details }
-class ListViewItem(val label: String, val description: String, val data: String, val icon: IcoResource)
+private data class DemoListViewItem(
+    val id: Int,
+    val label: String,
+    val description: String,
+    val sizeKb: Int,
+    val icon: IcoResource,
+)
 
-val listViewItems = (0 until 20)
-    .map { ListViewItem("Item $it", "Description", "data", Res.ico.directory_open) }
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListViewExample() {
-    var selectedViewState by remember { mutableStateOf(ListViewState.LargeIcon) }
+    var selectedMode by remember { mutableStateOf(ListViewMode.LargeIcon) }
+    val listState = rememberListViewState()
+    val items = remember {
+        mutableStateListOf(
+            *(0 until 16).map { index ->
+                DemoListViewItem(
+                    id = index,
+                    label = if (index == 2) "Disabled $index" else "Item $index",
+                    description = if (index % 2 == 0) "Folder" else "Shortcut",
+                    sizeKb = (index + 1) * 4,
+                    icon = Res.ico.directory_open,
+                )
+            }.toTypedArray(),
+        )
+    }
+    var sortColumn by remember { mutableIntStateOf(0) }
+    var sortDirection by remember { mutableStateOf(ListViewSortDirection.None) }
 
-    Column {
-        when (selectedViewState) {
-            ListViewState.LargeIcon -> VerticalListView(
-                modifier = Modifier.weight(1f)
-            ) {
-                listViewItems.forEach {
-                    val interactionSource = remember { MutableInteractionSource() }
-                    LargeIconListItem(
-                        label = it.label,
-                        interactionSource = interactionSource,
-                        icon = {
-                            IcoImage(
-                                resource = it.icon,
-                                contentDescription = null,
-                                modifier = Modifier.focusable(interactionSource = interactionSource),
-                                colorFilter = Win9xOverlayColorFilter(interactionSource)
-                            )
-                        },
-                    )
-                }
-            }
-
-            ListViewState.SmallIcon -> VerticalListView(
-                modifier = Modifier.weight(1f)
-            ) {
-                listViewItems.forEach {
-                    val interactionSource = remember { MutableInteractionSource() }
-                    SmallIconListItem(
-                        label = it.label,
-                        interactionSource = interactionSource,
-                        icon = {
-                            IcoImage(
-                                resource = it.icon,
-                                contentDescription = null,
-                                modifier = Modifier.focusable(interactionSource = interactionSource),
-                                colorFilter = Win9xOverlayColorFilter(interactionSource)
-                            )
-                        },
-                    )
-                }
-            }
-
-            ListViewState.List -> HorizontalListView(
-                modifier = Modifier.weight(1f)
-            ) {
-                listViewItems.forEach {
-                    val interactionSource = remember { MutableInteractionSource() }
-                    SmallIconListItem(
-                        label = it.label,
-                        interactionSource = interactionSource,
-                        icon = {
-                            IcoImage(
-                                resource = it.icon,
-                                contentDescription = null,
-                                modifier = Modifier.focusable(interactionSource = interactionSource),
-                                colorFilter = Win9xOverlayColorFilter(interactionSource)
-                            )
-                        },
-                    )
-                }
-            }
-
-            ListViewState.Details -> DetailsListView(
-                columns = 3,
-                modifier = Modifier.weight(1f)
-            ) {
-                headingRow { column ->
-                    val label = when (column) {
-                        0 -> "Title"
-                        1 -> "Description"
-                        2 -> "Data"
-                        else -> error("Column label not found")
-                    }
-                    ColumnHeading(
-                        label = label,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                listViewItems.forEach {
-                    itemRow { column ->
-                        val interactionSource = remember { MutableInteractionSource() }
-                        when (column) {
-                            0 -> DetailsViewListItem(
-                                label = it.label,
-                                interactionSource = interactionSource,
-                                icon = {
-                                    IcoImage(
-                                        resource = it.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.focusable(interactionSource = interactionSource),
-                                        colorFilter = Win9xOverlayColorFilter(interactionSource)
-                                    )
-                                },
-                                selectable = true,
-                            )
-
-                            1 -> DetailsViewListItem(label = it.description)
-                            2 -> DetailsViewListItem(label = it.data)
-                            else -> error("Column data not found")
-                        }
-                    }
-                }
+    fun toggleSort(column: Int) {
+        if (sortColumn != column) {
+            sortColumn = column
+            sortDirection = ListViewSortDirection.Ascending
+        } else {
+            sortDirection = when (sortDirection) {
+                ListViewSortDirection.None -> ListViewSortDirection.Ascending
+                ListViewSortDirection.Ascending -> ListViewSortDirection.Descending
+                ListViewSortDirection.Descending -> ListViewSortDirection.None
             }
         }
+    }
+
+    val displayedItems = remember(items.toList(), sortColumn, sortDirection) {
+        when (sortDirection) {
+            ListViewSortDirection.None -> items.toList()
+            ListViewSortDirection.Ascending -> when (sortColumn) {
+                0 -> items.sortedBy { it.label }
+                1 -> items.sortedBy { it.description }
+                else -> items.sortedBy { it.sizeKb }
+            }
+            ListViewSortDirection.Descending -> when (sortColumn) {
+                0 -> items.sortedByDescending { it.label }
+                1 -> items.sortedByDescending { it.description }
+                else -> items.sortedByDescending { it.sizeKb }
+            }
+        }
+    }
+
+    val columns = listOf(
+        ListViewColumn<DemoListViewItem>(
+            title = "Name",
+            initialWidth = 96.dp,
+            sortDirection = if (sortColumn == 0) sortDirection else ListViewSortDirection.None,
+            onHeaderClick = { toggleSort(0) },
+            cellText = { it.label },
+        ),
+        ListViewColumn<DemoListViewItem>(
+            title = "Type",
+            initialWidth = 72.dp,
+            sortDirection = if (sortColumn == 1) sortDirection else ListViewSortDirection.None,
+            onHeaderClick = { toggleSort(1) },
+            cellText = { it.description },
+        ),
+        ListViewColumn<DemoListViewItem>(
+            title = "Size",
+            initialWidth = 56.dp,
+            sortDirection = if (sortColumn == 2) sortDirection else ListViewSortDirection.None,
+            onHeaderClick = { toggleSort(2) },
+            cellText = { "${it.sizeKb} KB" },
+        ),
+    )
+
+    Column {
+        ListView(
+            items = displayedItems,
+            mode = selectedMode,
+            state = listState,
+            columns = columns,
+            itemLabel = { it.label },
+            itemIcon = { item, selected ->
+                IcoImage(
+                    resource = item.icon,
+                    contentDescription = null,
+                    colorFilter = Win9xOverlayColorFilter(selected = selected),
+                )
+            },
+            itemEnabled = { displayedItems[it].id != 2 },
+            onItemRename = { index, newName ->
+                val trimmed = newName.trim()
+                if (trimmed.isNotEmpty() && index in displayedItems.indices) {
+                    val targetId = displayedItems[index].id
+                    val rawIndex = items.indexOfFirst { it.id == targetId }
+                    if (rawIndex >= 0) {
+                        items[rawIndex] = items[rawIndex].copy(label = trimmed)
+                    }
+                }
+            },
+            itemContextMenu = { menuState, selectedIndices, dismiss ->
+                val renameTarget = listState.focusedIndex.takeIf { it in selectedIndices }
+                    ?: selectedIndices.firstOrNull()
+                MenuItemLabel(
+                    label = "Rename",
+                    mnemonic = 'R',
+                    shortcut = "F2",
+                    enabled = renameTarget != null,
+                    modifier = Modifier.menuItem("rename"),
+                    selected = menuState.selectedItem == "rename",
+                    onClick = {
+                        dismiss()
+                        if (renameTarget != null) listState.startRename(renameTarget)
+                    },
+                )
+                MenuItemDivider()
+                MenuItemLabel(
+                    label = "Select All",
+                    mnemonic = 'A',
+                    shortcut = "Ctrl+A",
+                    modifier = Modifier.menuItem("selectAll"),
+                    selected = menuState.selectedItem == "selectAll",
+                    onClick = {
+                        dismiss()
+                        listState.selectAll(displayedItems.size) { displayedItems[it].id != 2 }
+                    },
+                )
+            },
+            whitespaceContextMenu = { menuState, dismiss ->
+                ListViewMode.entries.forEach { mode ->
+                    MenuItemOptionButton(
+                        label = mode.name,
+                        selected = menuState.selectedItem == mode.name,
+                        checked = selectedMode == mode,
+                        modifier = Modifier.menuItem(mode.name),
+                        onCheckChanged = {
+                            selectedMode = mode
+                            dismiss()
+                        },
+                    )
+                }
+                MenuItemDivider()
+                MenuItemLabel(
+                    label = "Select All",
+                    mnemonic = 'A',
+                    shortcut = "Ctrl+A",
+                    modifier = Modifier.menuItem("selectAll"),
+                    selected = menuState.selectedItem == "selectAll",
+                    onClick = {
+                        dismiss()
+                        listState.selectAll(displayedItems.size) { displayedItems[it].id != 2 }
+                    },
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
         OptionButtonGroup(modifier = Modifier.padding(top = 4.dp)) {
             FlowRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                ListViewState.entries.forEachIndexed { index, viewState ->
+                ListViewMode.entries.forEachIndexed { index, mode ->
                     OptionButton(
-                        selected = viewState == selectedViewState,
-                        onClick = { selectedViewState = viewState },
-                        label = { Text(viewState.name) },
-                        modifier = if (index == ListViewState.entries.size - 1) Modifier
-                        else Modifier.padding(end = 4.dp)
+                        selected = mode == selectedMode,
+                        onClick = { selectedMode = mode },
+                        label = { Text(mode.name) },
+                        modifier = if (index == ListViewMode.entries.size - 1) Modifier
+                        else Modifier.padding(end = 4.dp),
                     )
                 }
             }
