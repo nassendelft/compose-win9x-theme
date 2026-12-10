@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -415,7 +417,11 @@ private fun TextBoxDecorationBox(
                         innerTextField()
                     }
                     if (trailingCommandButton != null) {
-                        trailingCommandButton()
+                        Box(
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Default),
+                        ) {
+                            trailingCommandButton()
+                        }
                     }
                 },
             ) { measurables, constraints ->

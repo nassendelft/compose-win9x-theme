@@ -33,8 +33,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -498,7 +500,11 @@ fun ScrollableHost(
                 )
             }
             if (hasBothScrollbars) {
-                Box(Modifier.background(Win9xTheme.colorScheme.buttonFace))
+                Box(
+                    Modifier
+                        .background(Win9xTheme.colorScheme.buttonFace)
+                        .pointerHoverIcon(PointerIcon.Default),
+                )
             }
         },
         modifier = modifier,
@@ -663,6 +669,7 @@ private fun Scrollbar(
 
     Layout(
         modifier = modifier
+            .pointerHoverIcon(PointerIcon.Default)
             .checkeredBackground(
                 Win9xTheme.colorScheme.buttonFace,
                 Win9xTheme.colorScheme.buttonHighlight,
