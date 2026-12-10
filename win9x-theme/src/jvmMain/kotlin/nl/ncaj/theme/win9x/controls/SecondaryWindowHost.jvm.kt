@@ -56,8 +56,6 @@ import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
-import java.awt.event.WindowEvent
-import java.awt.event.WindowFocusListener
 import javax.swing.JDialog
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -353,27 +351,19 @@ internal actual fun SecondaryWindowHost(
         },
     ) {
         val currentDialog = window
-        var isWindowFocused by remember { mutableStateOf(currentDialog.isFocused) }
+        val isWindowFocused = rememberIsAwtWindowActive(
+            window = currentDialog,
+            onActiveLost = {
+                if (dragMode == SecondaryDragMode.KeyboardMove || dragMode == SecondaryDragMode.KeyboardResize) {
+                    cancelDrag()
+                }
+            },
+        )
 
         DisposableEffect(currentDialog) {
             dragOutline.attachOwner(currentDialog)
-            isWindowFocused = currentDialog.isFocused
-            val listener = object : WindowFocusListener {
-                override fun windowGainedFocus(e: WindowEvent?) {
-                    isWindowFocused = true
-                }
-
-                override fun windowLostFocus(e: WindowEvent?) {
-                    isWindowFocused = false
-                    if (dragMode == SecondaryDragMode.KeyboardMove || dragMode == SecondaryDragMode.KeyboardResize) {
-                        cancelDrag()
-                    }
-                }
-            }
-            currentDialog.addWindowFocusListener(listener)
             onDispose {
                 dragOutline.hide()
-                currentDialog.removeWindowFocusListener(listener)
             }
         }
 

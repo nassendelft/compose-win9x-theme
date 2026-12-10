@@ -11,6 +11,7 @@ import nl.ncaj.theme.win9x.controls.clampedDropDownVisibleItems
 import nl.ncaj.theme.win9x.controls.computeDropDownPopupPosition
 import nl.ncaj.theme.win9x.controls.findComboBoxPrefixMatch
 import nl.ncaj.theme.win9x.controls.nextEnabledIndexInList
+import nl.ncaj.theme.win9x.controls.shouldDismissPopupOnAnchorMove
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -229,5 +230,13 @@ class ListAndComboControlsTest {
                 screenBounds = screen,
             ),
         )
+    }
+
+    @Test
+    fun popupDismissesWhenAnchorMovesFromInitialPosition() {
+        val initial = IntOffset(x = 120, y = 240)
+        assertFalse(shouldDismissPopupOnAnchorMove(initial, IntOffset(120, 240)))
+        assertTrue(shouldDismissPopupOnAnchorMove(initial, IntOffset(120, 239)))
+        assertTrue(shouldDismissPopupOnAnchorMove(initial, IntOffset(121, 240)))
     }
 }

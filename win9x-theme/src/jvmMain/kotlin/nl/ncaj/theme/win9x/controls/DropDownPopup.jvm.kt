@@ -32,6 +32,7 @@ import java.awt.event.AWTEventListener
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.MouseEvent
+import java.awt.event.MouseWheelEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import javax.swing.JDialog
@@ -64,14 +65,17 @@ internal actual fun DropDownPopup(
     var measuredContentSize by remember { mutableStateOf(IntSize.Zero) }
     val dialogHolder = remember { arrayOfNulls<ComposeDialog>(1) }
 
+    // Freeze anchor coordinates at open time so scrolling the parent container dismisses the
+    // dropdown cleanly instead of dragging the popup away from the window for a frame.
+    val initialAnchorPosition = remember { anchorPositionInWindow }
     val ownerOrigin = owner?.takeIf { it.isShowing }?.let { win ->
         if (win is RootPaneContainer) win.contentPane.locationOnScreen else win.locationOnScreen
     } ?: Point(0, 0)
 
-    val anchorLeftAwt = (anchorPositionInWindow.x / density.density).roundToInt()
-    val anchorTopAwt = (anchorPositionInWindow.y / density.density).roundToInt()
-    val anchorRightAwt = ((anchorPositionInWindow.x + anchorWidthPx) / density.density).roundToInt()
-    val anchorBottomAwt = ((anchorPositionInWindow.y + anchorHeightPx) / density.density).roundToInt()
+    val anchorLeftAwt = (initialAnchorPosition.x / density.density).roundToInt()
+    val anchorTopAwt = (initialAnchorPosition.y / density.density).roundToInt()
+    val anchorRightAwt = ((initialAnchorPosition.x + anchorWidthPx) / density.density).roundToInt()
+    val anchorBottomAwt = ((initialAnchorPosition.y + anchorHeightPx) / density.density).roundToInt()
 
     val anchorTopLeftScreen = IntOffset(
         x = ownerOrigin.x + anchorLeftAwt,
@@ -89,7 +93,40 @@ internal actual fun DropDownPopup(
     val currentAnchorRect by rememberUpdatedState(anchorRectScreen)
     val usableScreenBounds = resolveDropDownScreenBounds(anchorTopLeftScreen, owner)
 
-    // For non-focusable popups (DropDownComboBox), dismiss on outside clicks or owner move/blur.
+    // Dismiss whenever the owner window moves/resizes or the user scrolls outside the popup.
+    DisposableEffect(owner) {
+        val wheelListener = AWTEventListener { event ->
+            val wheelEvent = event as? MouseWheelEvent ?: return@AWTEventListener
+            if (wheelEvent.preciseWheelRotation == 0.0 && wheelEvent.wheelRotation == 0) {
+                return@AWTEventListener
+            }
+            val dialog = dialogHolder[0] ?: return@AWTEventListener
+            if (!dialog.isShowing) return@AWTEventListener
+            val targetWindow = (wheelEvent.component as? Window)
+                ?: SwingUtilities.getWindowAncestor(wheelEvent.component)
+            if (!isWindowOrOwnedPopupFocused(dialog, targetWindow)) {
+                SwingUtilities.invokeLater { currentOnDismissRequest() }
+            }
+        }
+        val ownerComponentListener = object : ComponentAdapter() {
+            override fun componentMoved(e: ComponentEvent?) {
+                currentOnDismissRequest()
+            }
+
+            override fun componentResized(e: ComponentEvent?) {
+                currentOnDismissRequest()
+            }
+        }
+        val toolkit = Toolkit.getDefaultToolkit()
+        toolkit.addAWTEventListener(wheelListener, AWTEvent.MOUSE_WHEEL_EVENT_MASK)
+        owner?.addComponentListener(ownerComponentListener)
+        onDispose {
+            toolkit.removeAWTEventListener(wheelListener)
+            owner?.removeComponentListener(ownerComponentListener)
+        }
+    }
+
+    // For non-focusable popups (DropDownComboBox), dismiss on outside clicks or owner blur.
     if (!focusable) {
         DisposableEffect(owner) {
             val mouseListener = AWTEventListener { event ->
@@ -118,23 +155,12 @@ internal actual fun DropDownPopup(
                     currentOnDismissRequest()
                 }
             }
-            val ownerComponentListener = object : ComponentAdapter() {
-                override fun componentMoved(e: ComponentEvent?) {
-                    currentOnDismissRequest()
-                }
-
-                override fun componentResized(e: ComponentEvent?) {
-                    currentOnDismissRequest()
-                }
-            }
             val toolkit = Toolkit.getDefaultToolkit()
             toolkit.addAWTEventListener(mouseListener, AWTEvent.MOUSE_EVENT_MASK)
             owner?.addWindowFocusListener(ownerFocusListener)
-            owner?.addComponentListener(ownerComponentListener)
             onDispose {
                 toolkit.removeAWTEventListener(mouseListener)
                 owner?.removeWindowFocusListener(ownerFocusListener)
-                owner?.removeComponentListener(ownerComponentListener)
             }
         }
     }

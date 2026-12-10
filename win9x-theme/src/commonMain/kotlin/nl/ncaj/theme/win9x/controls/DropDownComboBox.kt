@@ -406,16 +406,21 @@ private fun DropDownComboBoxImpl(
         if (expanded && enabled && containerSize.width > 0) {
             val maxPopupHeightPx = (DropDownItemEstimatedHeight * clampedDropDownVisibleItems(maxVisibleItems))
                 .roundToPx()
+            val dismissPopup: () -> Unit = {
+                lastDismissMark = TimeSource.Monotonic.markNow()
+                onExpandChange(false)
+            }
+            DismissOnAnchorMoveEffect(
+                anchorPositionInWindow = anchorPositionInWindow,
+                onDismissRequest = dismissPopup,
+            )
             DropDownPopup(
                 anchorPositionInWindow = anchorPositionInWindow,
                 anchorWidthPx = containerSize.width,
                 anchorHeightPx = containerSize.height,
                 maxPopupHeightPx = maxPopupHeightPx,
                 focusable = false,
-                onDismissRequest = {
-                    lastDismissMark = TimeSource.Monotonic.markNow()
-                    onExpandChange(false)
-                },
+                onDismissRequest = dismissPopup,
             ) {
                 DropDownPopupList(
                     maxVisibleItems = maxVisibleItems,

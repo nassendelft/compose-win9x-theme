@@ -2,6 +2,7 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
 import nl.ncaj.theme.win9x.clampPopupPosition
+import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
@@ -28,10 +30,15 @@ import java.awt.KeyboardFocusManager
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.Window
+import java.awt.event.AWTEventListener
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
+import java.awt.event.MouseWheelEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import javax.swing.JDialog
 import javax.swing.RootPaneContainer
+import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 
 @Composable
@@ -68,13 +75,52 @@ actual fun PopupMenu(
     }
 
     val anchor = anchorInWindow ?: return
+    val initialAnchor = remember { anchor }
+    DismissOnAnchorMoveEffect(
+        anchorPositionInWindow = anchor,
+        onDismissRequest = currentOnDismissRequested,
+    )
+
+    val dialogHolder = remember { arrayOfNulls<ComposeDialog>(1) }
+    DisposableEffect(owner) {
+        val wheelListener = AWTEventListener { event ->
+            val wheelEvent = event as? MouseWheelEvent ?: return@AWTEventListener
+            if (wheelEvent.preciseWheelRotation == 0.0 && wheelEvent.wheelRotation == 0) {
+                return@AWTEventListener
+            }
+            val dialog = dialogHolder[0] ?: return@AWTEventListener
+            if (!dialog.isShowing) return@AWTEventListener
+            val targetWindow = (wheelEvent.component as? Window)
+                ?: SwingUtilities.getWindowAncestor(wheelEvent.component)
+            if (!isWindowOrOwnedPopupFocused(dialog, targetWindow)) {
+                SwingUtilities.invokeLater { currentOnDismissRequested() }
+            }
+        }
+        val ownerComponentListener = object : ComponentAdapter() {
+            override fun componentMoved(e: ComponentEvent?) {
+                currentOnDismissRequested()
+            }
+
+            override fun componentResized(e: ComponentEvent?) {
+                currentOnDismissRequested()
+            }
+        }
+        val toolkit = Toolkit.getDefaultToolkit()
+        toolkit.addAWTEventListener(wheelListener, AWTEvent.MOUSE_WHEEL_EVENT_MASK)
+        owner?.addComponentListener(ownerComponentListener)
+        onDispose {
+            toolkit.removeAWTEventListener(wheelListener)
+            owner?.removeComponentListener(ownerComponentListener)
+        }
+    }
+
     val ownerOrigin = owner?.takeIf { it.isShowing }?.let { win ->
         if (win is RootPaneContainer) win.contentPane.locationOnScreen else win.locationOnScreen
     } ?: Point(0, 0)
 
     val screenAnchor = IntOffset(
-        x = ownerOrigin.x + ((anchor.x + offset.x) / density.density).roundToInt(),
-        y = ownerOrigin.y + ((anchor.y + offset.y) / density.density).roundToInt(),
+        x = ownerOrigin.x + ((initialAnchor.x + offset.x) / density.density).roundToInt(),
+        y = ownerOrigin.y + ((initialAnchor.y + offset.y) / density.density).roundToInt(),
     )
     val usableScreenBounds = resolveUsableScreenBounds(screenAnchor, owner)
 
@@ -109,9 +155,11 @@ actual fun PopupMenu(
                 isAlwaysOnTop = true
                 defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
                 addWindowFocusListener(focusListener)
+                dialogHolder[0] = this
             }
         },
         dispose = { dialog ->
+            dialogHolder[0] = null
             dialog.removeWindowFocusListener(focusListener)
             dialog.dispose()
         },

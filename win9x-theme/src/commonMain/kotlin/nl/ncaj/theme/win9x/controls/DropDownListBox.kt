@@ -312,16 +312,21 @@ fun DropDownListBox(
                     false
                 }
             }
+            val dismissPopup: () -> Unit = {
+                lastDismissMark = TimeSource.Monotonic.markNow()
+                onExpandChange(false)
+            }
+            DismissOnAnchorMoveEffect(
+                anchorPositionInWindow = anchorPositionInWindow,
+                onDismissRequest = dismissPopup,
+            )
             DropDownPopup(
                 anchorPositionInWindow = anchorPositionInWindow,
                 anchorWidthPx = containerSize.width,
                 anchorHeightPx = containerSize.height,
                 maxPopupHeightPx = maxPopupHeightPx,
                 focusable = true,
-                onDismissRequest = {
-                    lastDismissMark = TimeSource.Monotonic.markNow()
-                    onExpandChange(false)
-                },
+                onDismissRequest = dismissPopup,
                 onPreviewKeyEvent = handlePopupKey,
             ) {
                 if (onPopupKeyEvent != null) {

@@ -55,8 +55,11 @@ import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Cursor
+import java.awt.KeyboardFocusManager
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+import java.beans.PropertyChangeListener
+import javax.swing.SwingUtilities
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import java.awt.Window as AwtWindow
@@ -239,27 +242,19 @@ fun Window(
         onPreviewKeyEvent = ::handlePreviewKeyEvent,
         onKeyEvent = { event -> onKeyEvent?.invoke(event) ?: false },
     ) {
-        var isWindowActive by remember { mutableStateOf(window.isFocused) }
+        val isWindowActive = rememberIsAwtWindowActive(
+            window = window,
+            onActiveLost = {
+                if (dragMode == WindowDragMode.KeyboardMove || dragMode == WindowDragMode.KeyboardResize) {
+                    cancelDrag()
+                }
+            },
+        )
 
         DisposableEffect(window) {
             dragOutline.attachOwner(window)
-            isWindowActive = window.isFocused
-            val focusListener = object : WindowFocusListener {
-                override fun windowGainedFocus(e: WindowEvent?) {
-                    isWindowActive = true
-                }
-
-                override fun windowLostFocus(e: WindowEvent?) {
-                    isWindowActive = false
-                    if (dragMode == WindowDragMode.KeyboardMove || dragMode == WindowDragMode.KeyboardResize) {
-                        cancelDrag()
-                    }
-                }
-            }
-            window.addWindowFocusListener(focusListener)
             onDispose {
                 dragOutline.hide()
-                window.removeWindowFocusListener(focusListener)
             }
         }
 
@@ -552,6 +547,121 @@ internal fun AwtWindow.currentWindowBounds(): WindowBounds = WindowBounds(
     width = width.dp,
     height = height.dp,
 )
+
+/**
+ * Returns `true` when [focusedWindow] is [window] itself or a transient popup window owned
+ * directly or transitively (through other popups) by [window].
+ *
+ * Non-popup owned windows (such as secondary dialogs or palettes) stop traversal so that opening a
+ * dialog or focusing a popup inside a secondary dialog does not keep its owner active.
+ */
+internal fun <T : Any> isWindowOrOwnedPopupFocused(
+    window: T,
+    focusedWindow: T?,
+    isPopup: (T) -> Boolean,
+    ownerOf: (T) -> T?,
+): Boolean {
+    if (focusedWindow == null) return false
+    if (focusedWindow === window) return true
+    if (!isPopup(focusedWindow)) return false
+    var ancestor = ownerOf(focusedWindow)
+    var depth = 0
+    while (ancestor != null && depth++ < 64) {
+        if (ancestor === window) return true
+        if (!isPopup(ancestor)) return false
+        ancestor = ownerOf(ancestor)
+    }
+    return false
+}
+
+internal fun isWindowOrOwnedPopupFocused(
+    window: AwtWindow,
+    focusedWindow: AwtWindow?,
+): Boolean = isWindowOrOwnedPopupFocused(
+    window = window,
+    focusedWindow = focusedWindow,
+    isPopup = { it.type == AwtWindow.Type.POPUP },
+    ownerOf = { it.owner },
+)
+
+private fun resolveAwtWindowActive(window: AwtWindow): Boolean {
+    val focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
+        ?: window.takeIf { it.isFocused }
+    return isWindowOrOwnedPopupFocused(window, focused)
+}
+
+@Composable
+internal fun rememberIsAwtWindowActive(
+    window: AwtWindow,
+    onActiveLost: () -> Unit = {},
+): Boolean {
+    val currentOnActiveLost by rememberUpdatedState(onActiveLost)
+    var isActive by remember(window) {
+        mutableStateOf(resolveAwtWindowActive(window))
+    }
+
+    DisposableEffect(window) {
+        var disposed = false
+        val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+
+        fun updateActive(nextActive: Boolean) {
+            if (disposed) return
+            val wasActive = isActive
+            if (wasActive != nextActive) {
+                isActive = nextActive
+                if (wasActive) {
+                    currentOnActiveLost()
+                }
+            }
+        }
+
+        fun syncFromFocusManager() {
+            updateActive(resolveAwtWindowActive(window))
+        }
+
+        syncFromFocusManager()
+
+        val propertyListener = PropertyChangeListener { event ->
+            val newFocused = event.newValue as? AwtWindow
+            if (newFocused != null) {
+                updateActive(isWindowOrOwnedPopupFocused(window, newFocused))
+            } else {
+                // Coalesce transient window -> null -> ownedPopup focus handoffs on the EDT so
+                // opening or closing a dropdown/menu doesn't flicker the owner's title bar.
+                SwingUtilities.invokeLater {
+                    syncFromFocusManager()
+                }
+            }
+        }
+
+        val windowFocusListener = object : WindowFocusListener {
+            override fun windowGainedFocus(e: WindowEvent?) {
+                updateActive(true)
+            }
+
+            override fun windowLostFocus(e: WindowEvent?) {
+                val opposite = e?.oppositeWindow
+                if (opposite != null) {
+                    updateActive(isWindowOrOwnedPopupFocused(window, opposite))
+                } else {
+                    SwingUtilities.invokeLater {
+                        syncFromFocusManager()
+                    }
+                }
+            }
+        }
+
+        focusManager.addPropertyChangeListener("focusedWindow", propertyListener)
+        window.addWindowFocusListener(windowFocusListener)
+        onDispose {
+            disposed = true
+            focusManager.removePropertyChangeListener("focusedWindow", propertyListener)
+            window.removeWindowFocusListener(windowFocusListener)
+        }
+    }
+
+    return isActive
+}
 
 @Composable
 private fun TitleBarIconSlot(

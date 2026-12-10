@@ -1,6 +1,10 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -32,6 +36,25 @@ internal fun computeDropDownPopupPosition(
     val maxX = (screenBounds.right - popupSize.width).coerceAtLeast(screenBounds.left)
     val x = anchorTopLeft.x.coerceIn(screenBounds.left, maxX)
     return IntOffset(x, y)
+}
+
+internal fun shouldDismissPopupOnAnchorMove(
+    initialAnchorPosition: IntOffset,
+    currentAnchorPosition: IntOffset,
+): Boolean = currentAnchorPosition != initialAnchorPosition
+
+@Composable
+internal fun DismissOnAnchorMoveEffect(
+    anchorPositionInWindow: IntOffset,
+    onDismissRequest: () -> Unit,
+) {
+    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val initialAnchorPosition = remember { anchorPositionInWindow }
+    LaunchedEffect(anchorPositionInWindow) {
+        if (shouldDismissPopupOnAnchorMove(initialAnchorPosition, anchorPositionInWindow)) {
+            currentOnDismissRequest()
+        }
+    }
 }
 
 @Composable

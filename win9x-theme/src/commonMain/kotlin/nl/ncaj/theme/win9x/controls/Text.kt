@@ -56,6 +56,7 @@ internal object TypographyTokens {
     @Composable
     fun captionTextStyle(colorScheme: ColorScheme) = defaultTextStyle(colorScheme).copy(
         color = colorScheme.captionText,
+        fontWeight = FontWeight.Bold,
     )
 
     @Composable
