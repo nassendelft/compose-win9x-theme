@@ -52,11 +52,9 @@ import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Cursor
 import java.awt.Dialog
-import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
-import javax.swing.JDialog
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import java.awt.Window as AwtWindow
@@ -87,7 +85,6 @@ internal actual fun SecondaryWindowHost(
     minHeight: Dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
     val currentCloseEnabled by rememberUpdatedState(closeEnabled)
@@ -244,25 +241,25 @@ internal actual fun SecondaryWindowHost(
         return false
     }
 
-    // Read state in the parent composition so SwingDialog.update re-runs whenever content size,
-    // manual resize, or anchored position changes.
-    val observedMeasuredSize = measuredContentSize
-    val observedManualSize = manualSize
-    val observedAnchoredPosition = anchoredPosition
-
     fun resolveTargetDialogSize(
-        measuredPx: IntSize,
+        measuredAwt: IntSize,
         manual: DpSize?,
+        preferredAwt: IntSize? = null,
+        currentAwt: IntSize? = null,
     ): IntSize = when {
         manual != null -> IntSize(
             width = manual.width.value.roundToInt().coerceAtLeast(1),
             height = manual.height.value.roundToInt().coerceAtLeast(1),
         )
 
-        measuredPx.width > 0 && measuredPx.height > 0 -> IntSize(
-            width = ceil(measuredPx.width / density.density).toInt().coerceAtLeast(1),
-            height = ceil(measuredPx.height / density.density).toInt().coerceAtLeast(1),
+        measuredAwt.width > 0 && measuredAwt.height > 0 -> measuredAwt
+
+        preferredAwt != null && preferredAwt.width > 0 && preferredAwt.height > 0 -> IntSize(
+            width = preferredAwt.width.coerceAtLeast(minWidth.value.roundToInt().coerceAtLeast(1)),
+            height = preferredAwt.height.coerceAtLeast(minHeight.value.roundToInt().coerceAtLeast(1)),
         )
+
+        currentAwt != null && currentAwt.width > 0 && currentAwt.height > 0 -> currentAwt
 
         else -> IntSize(
             width = minWidth.value.roundToInt().coerceAtLeast(1),
@@ -270,15 +267,45 @@ internal actual fun SecondaryWindowHost(
         )
     }
 
-    fun syncDialogSizeAndPosition(
-        dialog: ComposeDialog,
-        measuredPx: IntSize,
-        manual: DpSize?,
-        currentAnchor: IntOffset?,
-    ) {
-        val targetSize = resolveTargetDialogSize(measuredPx = measuredPx, manual = manual)
+    fun syncDialogSizeAndPosition(dialog: ComposeDialog) {
+        // Read snapshot state directly inside SwingDialog's UpdateEffect so re-invocations
+        // triggered before the parent recomposes never observe stale IntSize.Zero / null values.
+        val currentManual = manualSize
+        if (!dialog.isDisplayable) {
+            // Pack directly against Compose's intrinsic preferredSize (without a full-screen
+            // probe size) so the native window and Metal layer are created once at the final
+            // content size, preventing both the initial white flash and macOS's bottom-up
+            // layer resize animation.
+            dialog.pack()
+            val preferred = dialog.preferredSize
+            val targetSize = resolveTargetDialogSize(
+                measuredAwt = measuredContentSize,
+                manual = currentManual,
+                preferredAwt = IntSize(preferred.width, preferred.height),
+            )
+            if (dialog.width != targetSize.width || dialog.height != targetSize.height) {
+                dialog.setSize(targetSize.width, targetSize.height)
+                dialog.validate()
+            }
+            val centered = computeCenteredForOwner(
+                owner = owner,
+                windowSize = targetSize,
+            )
+            dialog.setLocation(centered.x, centered.y)
+            anchoredPosition = centered
+            return
+        }
+
+        val currentMeasured = measuredContentSize
+        val currentAnchor = anchoredPosition
+        val targetSize = resolveTargetDialogSize(
+            measuredAwt = currentMeasured,
+            manual = currentManual,
+            currentAwt = IntSize(dialog.width, dialog.height),
+        )
         if (dialog.width != targetSize.width || dialog.height != targetSize.height) {
             dialog.setSize(targetSize.width, targetSize.height)
+            dialog.validate()
         }
         if (currentAnchor != null) {
             if (dialog.x != currentAnchor.x || dialog.y != currentAnchor.y) {
@@ -292,7 +319,7 @@ internal actual fun SecondaryWindowHost(
             if (dialog.x != centered.x || dialog.y != centered.y) {
                 dialog.setLocation(centered.x, centered.y)
             }
-            if (measuredPx.width > 0 && measuredPx.height > 0) {
+            if (currentMeasured.width > 0 && currentMeasured.height > 0) {
                 anchoredPosition = centered
             }
         }
@@ -313,21 +340,9 @@ internal actual fun SecondaryWindowHost(
                 modalityType = modality,
                 graphicsConfiguration = owner?.graphicsConfiguration,
             ).apply {
-                isUndecorated = true
-                isTransparent = true
-                isResizable = false
+                configureUndecoratedTransparentSurface()
                 isAlwaysOnTop = alwaysOnTop
                 this.title = title
-                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
-                rootPane.putClientProperty("Window.shadow", java.lang.Boolean.FALSE)
-                val initialW = minWidth.value.roundToInt().coerceAtLeast(1)
-                val initialH = minHeight.value.roundToInt().coerceAtLeast(1)
-                size = Dimension(initialW, initialH)
-                val initialPos = computeCenteredForOwner(
-                    owner = owner,
-                    windowSize = IntSize(initialW, initialH),
-                )
-                setLocation(initialPos.x, initialPos.y)
                 dialogHolder[0] = this
             }
         },
@@ -342,15 +357,11 @@ internal actual fun SecondaryWindowHost(
             if (dialog.isAlwaysOnTop != alwaysOnTop) {
                 dialog.isAlwaysOnTop = alwaysOnTop
             }
-            syncDialogSizeAndPosition(
-                dialog = dialog,
-                measuredPx = observedMeasuredSize,
-                manual = observedManualSize,
-                currentAnchor = observedAnchoredPosition,
-            )
+            syncDialogSizeAndPosition(dialog)
         },
     ) {
         val currentDialog = window
+        val dialogDensity = LocalDensity.current
         val isWindowFocused = rememberIsAwtWindowActive(
             window = currentDialog,
             onActiveLost = {
@@ -410,7 +421,7 @@ internal actual fun SecondaryWindowHost(
                         if (dragCancelled || dragMode != SecondaryDragMode.PointerResize) return@SizeGrip
                         val start = gripStartBounds ?: return@SizeGrip
                         gripTotalDelta += delta
-                        val resized = with(density) {
+                        val resized = with(dialogDensity) {
                             resizeWindowBounds(
                                 initial = start,
                                 edge = WindowResizeEdge.SouthEast,
@@ -619,13 +630,10 @@ internal actual fun SecondaryWindowHost(
                             .widthIn(min = minWidth, max = maxWidth)
                             .width(IntrinsicSize.Max)
                             .onSizeChanged { newSize ->
-                                measuredContentSize = newSize
-                                if (manualSize == null && newSize.width > 0 && newSize.height > 0) {
-                                    syncDialogSizeAndPosition(
-                                        dialog = currentDialog,
-                                        measuredPx = newSize,
-                                        manual = null,
-                                        currentAnchor = anchoredPosition,
+                                if (newSize.width > 0 && newSize.height > 0) {
+                                    measuredContentSize = IntSize(
+                                        width = ceil(newSize.width / dialogDensity.density).toInt().coerceAtLeast(1),
+                                        height = ceil(newSize.height / dialogDensity.density).toInt().coerceAtLeast(1),
                                     )
                                 }
                             },
@@ -637,20 +645,24 @@ internal actual fun SecondaryWindowHost(
     }
 }
 
-private fun computeCenteredForOwner(
-    owner: AwtWindow?,
-    windowSize: IntSize,
-): IntOffset {
+private fun resolveOwnerScreenBounds(owner: AwtWindow?): IntRect {
     val config = owner?.graphicsConfiguration
         ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
     val rawBounds = config.bounds
     val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)
-    val screenBounds = IntRect(
+    return IntRect(
         left = rawBounds.x + insets.left,
         top = rawBounds.y + insets.top,
         right = rawBounds.x + rawBounds.width - insets.right,
         bottom = rawBounds.y + rawBounds.height - insets.bottom,
     )
+}
+
+private fun computeCenteredForOwner(
+    owner: AwtWindow?,
+    windowSize: IntSize,
+): IntOffset {
+    val screenBounds = resolveOwnerScreenBounds(owner)
     val ownerOrigin = if (owner != null && owner.isShowing) {
         IntOffset(owner.x, owner.y)
     } else {

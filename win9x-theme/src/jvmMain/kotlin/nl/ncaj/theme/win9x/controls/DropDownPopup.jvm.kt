@@ -35,7 +35,6 @@ import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
-import javax.swing.JDialog
 import javax.swing.RootPaneContainer
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
@@ -184,13 +183,9 @@ internal actual fun DropDownPopup(
                 graphicsConfiguration = owner?.graphicsConfiguration,
             ).apply {
                 type = Window.Type.POPUP
-                isUndecorated = true
-                isTransparent = true
-                isResizable = false
+                configureUndecoratedTransparentSurface()
                 isAlwaysOnTop = true
                 focusableWindowState = focusable
-                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
-                rootPane.putClientProperty("Window.shadow", java.lang.Boolean.FALSE)
                 if (focusable) {
                     addWindowFocusListener(dialogFocusListener)
                 }
@@ -232,6 +227,7 @@ internal actual fun DropDownPopup(
 
             if (dialog.width != popupSizeAwt.width || dialog.height != popupSizeAwt.height) {
                 dialog.setSize(popupSizeAwt.width, popupSizeAwt.height)
+                dialog.validate()
             }
             if (dialog.x != position.x || dialog.y != position.y) {
                 dialog.setLocation(position.x, position.y)

@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.round
 import nl.ncaj.theme.win9x.clampPopupPosition
 import java.awt.AWTEvent
 import java.awt.Dialog
-import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
 import java.awt.Point
@@ -36,7 +35,6 @@ import java.awt.event.ComponentEvent
 import java.awt.event.MouseWheelEvent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
-import javax.swing.JDialog
 import javax.swing.RootPaneContainer
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
@@ -149,11 +147,8 @@ actual fun PopupMenu(
                 graphicsConfiguration = owner?.graphicsConfiguration,
             ).apply {
                 type = Window.Type.POPUP
-                isUndecorated = true
-                isTransparent = true
-                isResizable = false
+                configureUndecoratedTransparentSurface()
                 isAlwaysOnTop = true
-                defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
                 addWindowFocusListener(focusListener)
                 dialogHolder[0] = this
             }
@@ -175,9 +170,7 @@ actual fun PopupMenu(
                 )
             } else {
                 if (!dialog.isDisplayable) {
-                    dialog.preferredSize = Dimension(usableScreenBounds.width, usableScreenBounds.height)
                     dialog.pack()
-                    dialog.preferredSize = null
                 }
                 val preferred = dialog.preferredSize
                 IntSize(
@@ -194,6 +187,7 @@ actual fun PopupMenu(
 
             if (dialog.width != popupSize.width || dialog.height != popupSize.height) {
                 dialog.setSize(popupSize.width, popupSize.height)
+                dialog.validate()
             }
             if (dialog.x != clampedPosition.x || dialog.y != clampedPosition.y) {
                 dialog.setLocation(clampedPosition.x, clampedPosition.y)

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -54,11 +55,14 @@ import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xContextMenu
+import java.awt.Color as AwtColor
 import java.awt.Cursor
 import java.awt.KeyboardFocusManager
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.beans.PropertyChangeListener
+import javax.swing.JComponent
+import javax.swing.JDialog
 import javax.swing.SwingUtilities
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -547,6 +551,30 @@ internal fun AwtWindow.currentWindowBounds(): WindowBounds = WindowBounds(
     width = width.dp,
     height = height.dp,
 )
+
+private val TRANSPARENT_AWT_COLOR = AwtColor(0, 0, 0, 0)
+
+/**
+ * Configures an undecorated [ComposeDialog] with transparent Swing layers and no macOS native
+ * drop shadow so Swing's default opaque white root/content pane never flashes before Skia paints.
+ */
+internal fun ComposeDialog.configureUndecoratedTransparentSurface() {
+    isUndecorated = true
+    isTransparent = true
+    isResizable = false
+    defaultCloseOperation = JDialog.DO_NOTHING_ON_CLOSE
+    rootPane.putClientProperty("Window.shadow", java.lang.Boolean.FALSE)
+    rootPane.isOpaque = false
+    rootPane.background = TRANSPARENT_AWT_COLOR
+    (layeredPane as? JComponent)?.apply {
+        isOpaque = false
+        background = TRANSPARENT_AWT_COLOR
+    }
+    (contentPane as? JComponent)?.apply {
+        isOpaque = false
+        background = TRANSPARENT_AWT_COLOR
+    }
+}
 
 /**
  * Returns `true` when [focusedWindow] is [window] itself or a transient popup window owned
