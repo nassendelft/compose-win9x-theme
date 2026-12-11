@@ -19,6 +19,11 @@ kotlin {
         jvmMain.dependencies {
             implementation(compose.desktop.common)
         }
+        jvmTest.dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+            implementation(compose.desktop.currentOs)
+        }
     }
 }
 

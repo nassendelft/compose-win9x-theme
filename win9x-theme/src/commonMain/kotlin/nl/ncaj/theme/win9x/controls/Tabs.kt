@@ -55,7 +55,7 @@ import kotlinx.coroutines.delay
 import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.RegisterMnemonic
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.focusDashIndication
+import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.popupBorder
 import nl.ncaj.theme.win9x.win9xBorder
 import kotlin.math.max
@@ -361,10 +361,7 @@ fun TabHost(
                             end = 4.dp,
                             bottom = if (isSelected) 3.dp + Win9xTheme.singleBorderWidthDp else 3.dp,
                         )
-                        .then(
-                            if (isSelected) Modifier.focusDashIndication(tabStripInteractionSource)
-                            else Modifier
-                        )
+                        .drawFocusDash(focused = isSelected && isTabStripFocused)
                         .padding(horizontal = 3.dp, vertical = 1.dp),
                 ) {
                     CompositionLocalProvider(LocalContentEnabled provides isEnabled) {

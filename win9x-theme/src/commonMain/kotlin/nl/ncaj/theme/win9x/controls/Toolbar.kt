@@ -25,7 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -196,6 +196,7 @@ fun ToolbarButton(
     content: @Composable () -> Unit,
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val focusRequester = remember { FocusRequester() }
     val activePressed = enabled && isPressed
     val hoverHandler = LocalToolbarHoverDescriptionHandler.current
     val currentDescription by rememberUpdatedState(description)
@@ -221,12 +222,13 @@ fun ToolbarButton(
                     if (activePressed) Modifier.buttonPressedBorder()
                     else Modifier.buttonNormalBorder(),
                 )
-                .focusProperties { canFocus = focusable && enabled }
                 .win9xClickable(
                     interactionSource = interactionSource,
                     enabled = enabled,
                     indication = null,
                     role = Role.Button,
+                    focusRequester = if (focusable) focusRequester else null,
+                    focusable = focusable,
                     activateOnEnter = focusable,
                     onClick = onClick,
                 )
@@ -290,6 +292,7 @@ fun ToolbarToggleButton(
     content: @Composable () -> Unit,
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val focusRequester = remember { FocusRequester() }
     val visual = resolveOptionSetVisualState(state = state, enabled = enabled, isPressed = isPressed)
     val hoverHandler = LocalToolbarHoverDescriptionHandler.current
     val currentDescription by rememberUpdatedState(description)
@@ -330,12 +333,13 @@ fun ToolbarToggleButton(
                     else Modifier.buttonNormalBorder(),
                 )
                 .semantics { toggleableState = semanticsState }
-                .focusProperties { canFocus = focusable && enabled }
                 .win9xClickable(
                     interactionSource = interactionSource,
                     enabled = enabled,
                     indication = null,
                     role = Role.Button,
+                    focusRequester = if (focusable) focusRequester else null,
+                    focusable = focusable,
                     activateOnEnter = focusable,
                     onClick = onClick,
                 )

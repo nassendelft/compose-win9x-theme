@@ -40,6 +40,7 @@ fun Button(
     mnemonic: Char? = null,
     defaultPadding: PaddingValues = PaddingValues(4.dp),
     interactionSource: MutableInteractionSource = remember(enabled) { MutableInteractionSource() },
+    focusable: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -47,7 +48,9 @@ fun Button(
     val activePressed = enabled && isPressed
 
     RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
-        focusRequester.requestFocus()
+        if (focusable) {
+            focusRequester.requestFocus()
+        }
         onClick()
     }
 
@@ -60,7 +63,8 @@ fun Button(
                 enabled = enabled,
                 indication = FocusDashIndication(Win9xMetrics.focusButtonInset),
                 role = Role.Button,
-                focusRequester = focusRequester,
+                focusRequester = if (focusable) focusRequester else null,
+                focusable = focusable,
                 activateOnEnter = true,
                 onClick = onClick,
             )

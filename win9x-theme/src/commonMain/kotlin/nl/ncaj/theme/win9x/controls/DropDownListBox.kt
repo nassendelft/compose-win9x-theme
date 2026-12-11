@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -32,10 +33,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -44,21 +48,35 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.focusDashIndication
+import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
 import nl.ncaj.theme.win9x.sunkenBorder
@@ -192,6 +210,7 @@ fun DropDownListBox(
     content: @Composable ColumnScope.() -> Unit,
 ) = with(LocalDensity.current) {
     val colorScheme = Win9xTheme.colorScheme
+    val focusManager = LocalFocusManager.current
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var anchorPositionInWindow by remember { mutableStateOf(IntOffset.Zero) }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -199,6 +218,8 @@ fun DropDownListBox(
     val borders = innerButtonBorders()
     val popupFocusRequester = remember { FocusRequester() }
     var lastDismissMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val currentExpanded by rememberUpdatedState(expanded)
+    val currentOnExpandChange by rememberUpdatedState(onExpandChange)
 
     LaunchedEffect(enabled) {
         if (!enabled && expanded) {
@@ -206,47 +227,123 @@ fun DropDownListBox(
         }
     }
 
+    fun toggleDropDownFromClick() {
+        focusRequester.requestFocus()
+        val recentlyDismissed = lastDismissMark?.let {
+            it.elapsedNow() < PopupDismissReopenGuard
+        } ?: false
+        if (!recentlyDismissed) {
+            currentOnExpandChange(!currentExpanded)
+        }
+    }
+
     val showFieldSelection = enabled && isFocused && !expanded
+    val handlePopupKey: (KeyEvent) -> Boolean = { event ->
+        if (event.type != KeyEventType.KeyDown) {
+            false
+        } else if (onPopupKeyEvent?.invoke(event) == true) {
+            true
+        } else if (event.key == Key.Tab && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+            onExpandChange(false)
+            focusRequester.requestFocus()
+            focusManager.moveFocus(
+                if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next,
+            )
+            true
+        } else if (event.key == Key.Escape || isDropDownToggleKey(event)) {
+            onExpandChange(false)
+            focusRequester.requestFocus()
+            true
+        } else {
+            false
+        }
+    }
 
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
+                .semantics(mergeDescendants = true) {
+                    role = Role.DropdownList
+                    if (!enabled) {
+                        disabled()
+                    } else {
+                        onClick {
+                            toggleDropDownFromClick()
+                            true
+                        }
+                    }
+                }
                 .focusRequester(focusRequester)
                 .focusable(enabled = enabled, interactionSource = interactionSource)
                 .onKeyEvent { event ->
                     if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    when {
-                        isDropDownToggleKey(event) -> {
-                            onExpandChange(!expanded)
-                            true
+                    if (expanded) {
+                        handlePopupKey(event)
+                    } else {
+                        when {
+                            isDropDownToggleKey(event) -> {
+                                onExpandChange(true)
+                                true
+                            }
+                            event.key == Key.Spacebar -> {
+                                onExpandChange(true)
+                                true
+                            }
+                            else -> onClosedKeyEvent?.invoke(event) ?: false
                         }
-                        event.key == Key.Escape && expanded -> {
-                            onExpandChange(false)
-                            true
-                        }
-                        event.key == Key.Spacebar && !expanded -> {
-                            onExpandChange(true)
-                            true
-                        }
-                        else -> onClosedKeyEvent?.invoke(event) ?: false
                     }
                 }
-                .clickable(
-                    enabled = enabled,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = {
-                        focusRequester.requestFocus()
-                        val recentlyDismissed = lastDismissMark?.let {
-                            it.elapsedNow() < PopupDismissReopenGuard
-                        } ?: false
-                        if (!recentlyDismissed) {
-                            onExpandChange(!expanded)
+                .pointerInput(enabled, interactionSource, focusRequester) {
+                    if (!enabled) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            val downEvent = awaitPointerEvent(PointerEventPass.Main)
+                            if (downEvent.type != PointerEventType.Press) continue
+                            val downChange = downEvent.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                            val isTouch = downEvent.changes.any { it.type == PointerType.Touch }
+                            if (!isTouch && !downEvent.buttons.isPrimaryPressed) continue
+
+                            val pointerId = downChange.id
+                            downChange.consume()
+                            focusRequester.requestFocus()
+                            var activePress: PressInteraction.Press? = PressInteraction.Press(downChange.position).also {
+                                interactionSource.tryEmit(it)
+                            }
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                    val inside = change.position.x in 0f..size.width.toFloat() &&
+                                        change.position.y in 0f..size.height.toFloat()
+                                    if (!change.pressed) {
+                                        if (inside && !change.isConsumed) {
+                                            change.consume()
+                                            activePress?.let { interactionSource.tryEmit(PressInteraction.Release(it)) }
+                                            activePress = null
+                                            toggleDropDownFromClick()
+                                        } else {
+                                            activePress?.let { interactionSource.tryEmit(PressInteraction.Cancel(it)) }
+                                            activePress = null
+                                        }
+                                        break
+                                    }
+                                    if (!inside && activePress != null) {
+                                        interactionSource.tryEmit(PressInteraction.Cancel(activePress))
+                                        activePress = null
+                                    } else if (inside && activePress == null) {
+                                        activePress = PressInteraction.Press(change.position).also {
+                                            interactionSource.tryEmit(it)
+                                        }
+                                    }
+                                }
+                            } finally {
+                                activePress?.let { interactionSource.tryEmit(PressInteraction.Cancel(it)) }
+                            }
                         }
-                    },
-                )
+                    }
+                }
                 .onGloballyPositioned { coords ->
                     containerSize = coords.size
                     anchorPositionInWindow = coords.positionInWindow().round()
@@ -261,16 +358,7 @@ fun DropDownListBox(
                     .weight(1f)
                     .padding(1.dp)
                     .background(if (showFieldSelection) colorScheme.selection else Color.Transparent)
-                    .then(
-                        if (showFieldSelection) {
-                            Modifier.focusDashIndication(
-                                interactionSource = interactionSource,
-                                onSelection = true,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .drawFocusDash(focused = showFieldSelection, onSelection = true)
                     .padding(horizontal = 5.dp, vertical = 3.dp),
             ) {
                 Text(
@@ -299,19 +387,6 @@ fun DropDownListBox(
         if (expanded && enabled && containerSize.width > 0) {
             val maxPopupHeightPx = (DropDownItemEstimatedHeight * clampedDropDownVisibleItems(maxVisibleItems))
                 .roundToPx()
-            val handlePopupKey: (KeyEvent) -> Boolean = { event ->
-                if (event.type != KeyEventType.KeyDown) {
-                    false
-                } else if (onPopupKeyEvent?.invoke(event) == true) {
-                    true
-                } else if (event.key == Key.Escape || isDropDownToggleKey(event)) {
-                    onExpandChange(false)
-                    focusRequester.requestFocus()
-                    true
-                } else {
-                    false
-                }
-            }
             val dismissPopup: () -> Unit = {
                 lastDismissMark = TimeSource.Monotonic.markNow()
                 onExpandChange(false)
@@ -329,10 +404,8 @@ fun DropDownListBox(
                 onDismissRequest = dismissPopup,
                 onPreviewKeyEvent = handlePopupKey,
             ) {
-                if (onPopupKeyEvent != null) {
-                    LaunchedEffect(popupFocusRequester) {
-                        popupFocusRequester.requestFocus()
-                    }
+                LaunchedEffect(popupFocusRequester) {
+                    popupFocusRequester.requestFocus()
                 }
                 DropDownPopupList(
                     maxVisibleItems = maxVisibleItems,
@@ -462,6 +535,12 @@ fun <T> DropDownListBox(
                     fieldFocusRequester.requestFocus()
                     true
                 }
+                event.key == Key.Tab && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed -> {
+                    if (highlightedIndex in items.indices && itemEnabled(highlightedIndex)) {
+                        onItemSelected(highlightedIndex)
+                    }
+                    false
+                }
                 event.key == Key.Enter || event.key == Key.NumPadEnter || isDropDownToggleKey(event) -> {
                     if (highlightedIndex in items.indices && itemEnabled(highlightedIndex)) {
                         onItemSelected(highlightedIndex)
@@ -533,6 +612,7 @@ fun DropDownItem(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
+            .focusProperties { canFocus = false }
             .clickable(
                 enabled = enabled,
                 onClick = onClick,

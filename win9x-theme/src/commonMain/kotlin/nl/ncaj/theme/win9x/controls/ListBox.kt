@@ -50,7 +50,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.focusDashIndication
+import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.selectionBackground
 import nl.ncaj.theme.win9x.sunkenBorder
@@ -213,6 +213,7 @@ fun ListBox(
     enabled: Boolean = true,
     scrollState: ScrollState = rememberScrollState(),
     itemLabel: ((index: Int) -> String)? = null,
+    focusable: Boolean = true,
     content: @Composable ListBoxItemScope.(index: Int) -> Unit,
 ) {
     val colorScheme = Win9xTheme.colorScheme
@@ -250,11 +251,12 @@ fun ListBox(
             .sunkenBorder()
             .focusRequester(state.listFocusRequester)
             .onFocusChanged { focusState ->
+                state.isFocused = focusState.isFocused
                 if (focusState.isFocused && enabled) {
                     state.ensureActiveIndexOnFocus()
                 }
             }
-            .focusable(enabled = enabled, interactionSource = state.listInteractionSource)
+            .focusable(enabled = enabled && focusable, interactionSource = state.listInteractionSource)
             .onKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown || state.itemCount <= 0) {
                     return@onKeyEvent false
@@ -377,7 +379,7 @@ fun ListBox(
                     .verticalScroll(scrollState, enabled = enabled),
                 content = {
                     for (i in 0 until state.itemCount) {
-                        ListBoxItemScope(state, i, enabled, this).apply { content(i) }
+                        ListBoxItemScope(state, i, enabled, focusable, this).apply { content(i) }
                     }
                 },
             )
@@ -442,6 +444,7 @@ class ListBoxState internal constructor(
             else -> selectedIndices.firstOrNull() ?: -1
         }
 
+    internal var isFocused by mutableStateOf(false)
     internal val disabledItems = mutableSetOf<Int>()
     internal val itemLabels = mutableMapOf<Int, String>()
     internal val itemBounds = mutableMapOf<Int, IntRange>()
@@ -613,6 +616,7 @@ class ListBoxItemScope internal constructor(
     internal val state: ListBoxState,
     internal val index: Int,
     internal val listEnabled: Boolean,
+    internal val listFocusable: Boolean,
     columnScope: ColumnScope,
 ) : ColumnScope by columnScope {
 
@@ -663,21 +667,17 @@ class ListBoxItemScope internal constructor(
                         shiftPressed = lastShiftPressed,
                         ctrlPressed = lastCtrlPressed,
                     )
-                    state.listFocusRequester.requestFocus()
+                    if (listFocusable) {
+                        state.listFocusRequester.requestFocus()
+                    }
                 },
                 indication = null,
                 interactionSource = mutableInteractionSource,
             )
             .selectionBackground(isSelected && listEnabled)
-            .then(
-                if (isActive && listEnabled) {
-                    Modifier.focusDashIndication(
-                        interactionSource = state.listInteractionSource,
-                        onSelection = isSelected,
-                    )
-                } else {
-                    Modifier
-                }
+            .drawFocusDash(
+                focused = isActive && listEnabled && state.isFocused,
+                onSelection = isSelected,
             )
     }
 }
@@ -695,6 +695,7 @@ fun ListBoxItemScope.ListBoxCheckItem(
     val listState = state
     val itemIndex = index
     val isListEnabled = listEnabled
+    val isListFocusable = listFocusable
     val effectiveEnabled = isListEnabled && enabled
     val isSelected = listState.isSelected(itemIndex)
 
@@ -709,7 +710,9 @@ fun ListBoxItemScope.ListBoxCheckItem(
             checked = isSelected,
             onCheckChange = {
                 listState.onItemClick(itemIndex)
-                listState.listFocusRequester.requestFocus()
+                if (isListFocusable) {
+                    listState.listFocusRequester.requestFocus()
+                }
             },
             enabled = effectiveEnabled,
             flat = true,

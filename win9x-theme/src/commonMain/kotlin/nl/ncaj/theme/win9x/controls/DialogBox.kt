@@ -14,11 +14,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -172,9 +178,18 @@ fun DialogBoxFrame(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dialogFocusRequester = remember { FocusRequester() }
+    var allowFallbackFocus by remember { mutableStateOf(false) }
     if (autoFocus) {
         LaunchedEffect(Unit) {
-            dialogFocusRequester.requestFocus()
+            withFrameNanos { }
+            if (!dialogFocusRequester.requestFocus(FocusDirection.Enter)) {
+                allowFallbackFocus = true
+            }
+        }
+        LaunchedEffect(allowFallbackFocus) {
+            if (allowFallbackFocus) {
+                dialogFocusRequester.requestFocus()
+            }
         }
     }
 
@@ -182,8 +197,13 @@ fun DialogBoxFrame(
         modifier = modifier
             .widthIn(min = 240.dp, max = maxWidth)
             .width(IntrinsicSize.Max)
+            .onFocusChanged { state ->
+                if (state.hasFocus && !state.isFocused) {
+                    allowFallbackFocus = false
+                }
+            }
             .focusRequester(dialogFocusRequester)
-            .focusable()
+            .then(if (allowFallbackFocus) Modifier.focusable() else Modifier)
             .onKeyEvent { event ->
                 handleDialogKeyEvent(
                     event = event,

@@ -243,14 +243,14 @@ fun Well(
         }
     }
 
-    val isTabStop = groupState == null || groupState.isTabStop(entryId)
-
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(cellSize)
             .focusRequester(focusRequester)
-            .focusProperties { canFocus = enabled && isTabStop }
+            .focusProperties {
+                canFocus = enabled && (groupState == null || groupState.isTabStop(entryId))
+            }
             .onFocusChanged { focusState ->
                 entry.focused = focusState.isFocused
             }
@@ -260,6 +260,8 @@ fun Well(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.RadioButton,
+                focusRequester = focusRequester,
+                onPressStart = { groupState?.requestWellFocus(entryId) },
                 onClick = {
                     groupState?.requestWellFocus(entryId)
                     focusRequester.requestFocus()

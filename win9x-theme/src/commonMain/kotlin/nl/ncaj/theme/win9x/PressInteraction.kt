@@ -59,6 +59,7 @@ fun Modifier.win9xClickable(
     indication: Indication? = null,
     role: Role? = null,
     focusRequester: FocusRequester? = null,
+    focusable: Boolean = true,
     activateOnEnter: Boolean = true,
     onPressStart: (() -> Unit)? = null,
     onDoubleClick: (() -> Unit)? = null,
@@ -69,7 +70,11 @@ fun Modifier.win9xClickable(
     val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
     val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
 
-    val focusModifier = focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
+    val focusModifier = if (focusable && focusRequester != null) {
+        Modifier.focusRequester(focusRequester)
+    } else {
+        Modifier
+    }
 
     this
         .then(focusModifier)
@@ -86,7 +91,13 @@ fun Modifier.win9xClickable(
             }
         }
         .indication(interactionSource, indication)
-        .focusable(enabled = enabled, interactionSource = interactionSource)
+        .then(
+            if (focusable) {
+                Modifier.focusable(enabled = enabled, interactionSource = interactionSource)
+            } else {
+                Modifier
+            }
+        )
         .onKeyEvent { event ->
             if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
             val shouldActivate = event.key == Key.Spacebar ||
@@ -111,8 +122,8 @@ fun Modifier.win9xClickable(
 
                     val pointerId = downChange.id
                     downChange.consume()
-                    focusRequester?.requestFocus()
                     currentOnPressStart?.invoke()
+                    focusRequester?.requestFocus()
 
                     var activePress: PressInteraction.Press? = PressInteraction.Press(downChange.position).also {
                         interactionSource.tryEmit(it)

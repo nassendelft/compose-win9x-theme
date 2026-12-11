@@ -28,6 +28,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -176,6 +185,7 @@ fun TextBox(
     verticalScrollState: ScrollState? = null,
     horizontalScrollState: ScrollState? = null,
     trailingCommandButton: (@Composable () -> Unit)? = null,
+    acceptsTab: Boolean = false,
 ) {
     var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = value)) }
     val currentValue = textFieldValueState.copy(
@@ -211,6 +221,7 @@ fun TextBox(
         verticalScrollState = verticalScrollState,
         horizontalScrollState = horizontalScrollState,
         trailingCommandButton = trailingCommandButton,
+        acceptsTab = acceptsTab,
     )
 }
 
@@ -236,6 +247,7 @@ fun TextBox(
     verticalScrollState: ScrollState? = null,
     horizontalScrollState: ScrollState? = null,
     trailingCommandButton: (@Composable () -> Unit)? = null,
+    acceptsTab: Boolean = false,
 ) {
     val colorScheme = Win9xTheme.colorScheme
     val visual = resolveTextBoxVisualState(enabled = enabled, readOnly = readOnly, colorScheme = colorScheme)
@@ -271,6 +283,22 @@ fun TextBox(
             textStyle = if (visual.useDisabledText) Win9xTheme.typography.disabled else Win9xTheme.typography.default,
             modifier = modifier
                 .focusRequester(focusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (!acceptsTab &&
+                        event.type == KeyEventType.KeyDown &&
+                        event.key == Key.Tab &&
+                        !event.isCtrlPressed &&
+                        !event.isAltPressed &&
+                        !event.isMetaPressed
+                    ) {
+                        focusManager.moveFocus(
+                            if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next,
+                        )
+                        true
+                    } else {
+                        false
+                    }
+                }
                 .then(
                     if (enabled) {
                         Modifier.win9xContextMenu(

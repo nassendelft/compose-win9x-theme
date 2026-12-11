@@ -155,6 +155,73 @@ fun Modifier.focusDashIndication(
     color: Color = Color.Unspecified,
 ) = this.indication(interactionSource, FocusDashIndication(padding, onSelection, color))
 
+/**
+ * Draws the Windows 9x dotted focus rectangle over content whenever [focused] is `true`.
+ *
+ * Unlike [focusDashIndication], this modifier reacts immediately to state changes even when
+ * attached dynamically after focus has already been acquired (for example on the active item of a
+ * [nl.ncaj.theme.win9x.controls.ListBox], selected tab of a [nl.ncaj.theme.win9x.controls.TabHost],
+ * or closed field of a [nl.ncaj.theme.win9x.controls.DropDownListBox]).
+ */
+fun Modifier.drawFocusDash(
+    focused: Boolean,
+    padding: Dp = Dp.Unspecified,
+    onSelection: Boolean = false,
+    color: Color = Color.Unspecified,
+): Modifier = this then DrawFocusDashElement(
+    focused = focused,
+    padding = padding,
+    onSelection = onSelection,
+    color = color,
+)
+
+private data class DrawFocusDashElement(
+    val focused: Boolean,
+    val padding: Dp,
+    val onSelection: Boolean,
+    val color: Color,
+) : ModifierNodeElement<DrawFocusDashNode>() {
+    override fun create(): DrawFocusDashNode = DrawFocusDashNode(
+        focused = focused,
+        padding = padding,
+        onSelection = onSelection,
+        color = color,
+    )
+
+    override fun update(node: DrawFocusDashNode) {
+        val changed = node.focused != focused ||
+            node.padding != padding ||
+            node.onSelection != onSelection ||
+            node.color != color
+        node.focused = focused
+        node.padding = padding
+        node.onSelection = onSelection
+        node.color = color
+        if (changed) {
+            node.invalidateDraw()
+        }
+    }
+}
+
+private class DrawFocusDashNode(
+    var focused: Boolean,
+    var padding: Dp,
+    var onSelection: Boolean,
+    var color: Color,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    private val colorScheme get() = currentValueOf(LocalColorScheme)
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        if (focused) {
+            drawDashFocus(
+                padding = padding,
+                color = resolveFocusDashColor(color, onSelection, colorScheme),
+            )
+        }
+    }
+}
+
 class PressColorIndication internal constructor(
     private val pressColor: Color,
     private val backgroundColor: Color

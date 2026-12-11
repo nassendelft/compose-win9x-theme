@@ -110,6 +110,12 @@ class TreeViewState(
         selectedKey = key
         focusedKey = key
     }
+
+    internal fun ensureFocusedKey(key: Any) {
+        if (focusedKey == null) {
+            focusedKey = key
+        }
+    }
 }
 
 @Composable
@@ -501,10 +507,20 @@ private fun TreeViewContent(
 
     fun handleKeyEvent(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown) return false
+        if (event.key == Key.Spacebar) {
+            val targetKey = state.focusedKey
+                ?: visibleNodes.firstOrNull { it.enabled }?.key
+                ?: return false
+            if (visibleNodes.any { it.key == targetKey && it.enabled }) {
+                state.select(targetKey)
+                return true
+            }
+        }
+        val activeKey = state.selectedKey ?: state.focusedKey
         val action = resolveTreeNavigationAction(
             key = event.key,
             visibleNodes = visibleNodes,
-            selectedKey = state.selectedKey,
+            selectedKey = activeKey,
             isExpanded = state::isExpanded,
             collapsable = collapsable,
         )
@@ -526,7 +542,7 @@ private fun TreeViewContent(
         }
 
         val ch = keyEventToTypeAheadChar(event) ?: return false
-        val currentIndex = visibleNodes.indexOfFirst { it.key == state.selectedKey }
+        val currentIndex = visibleNodes.indexOfFirst { it.key == activeKey }
         val matchedIndex = typeAhead.onCharacter(
             typedChar = ch,
             nowMillis = clockStart.elapsedNow().inWholeMilliseconds,
@@ -542,7 +558,14 @@ private fun TreeViewContent(
     LazyColumn(
         modifier = modifier
             .focusRequester(focusRequester)
-            .onFocusChanged { isTreeFocused = it.hasFocus }
+            .onFocusChanged { focusState ->
+                isTreeFocused = focusState.hasFocus
+                if (focusState.isFocused && state.focusedKey == null) {
+                    visibleNodes.firstOrNull { it.enabled }?.let { first ->
+                        state.ensureFocusedKey(first.key)
+                    }
+                }
+            }
             .focusable()
             .onKeyEvent(::handleKeyEvent),
         state = lazyListState,

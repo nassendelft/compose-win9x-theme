@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -45,6 +46,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -66,6 +69,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
 import nl.ncaj.theme.win9x.vector.ArrowDown
@@ -419,6 +423,7 @@ fun MenuItemLabel(
             .modifierLocalConsumer {
                 registration = ModifierLocalMenuItemRegistration.current
             }
+            .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -757,11 +762,22 @@ class MenuState internal constructor() {
                 return true
             }
 
+            Key.AltLeft, Key.AltRight -> {
+                if (onMenuBarNavigate != null) {
+                    onDismissRequested?.invoke()
+                    return true
+                }
+                return false
+            }
+
             else -> {
-                val codePoint = event.utf16CodePoint
-                if (codePoint > 0) {
-                    val typedChar = codePoint.toChar()
-                    if (typedChar.isLetterOrDigit()) {
+                if (!event.isCtrlPressed && !event.isMetaPressed) {
+                    val typedChar = event.utf16CodePoint
+                        .takeIf { it > 0 }
+                        ?.toChar()
+                        ?.takeIf { it.isLetterOrDigit() }
+                        ?: keyToMnemonicChar(event.key)
+                    if (typedChar != null) {
                         val match = findMnemonicMatch(currentItems, selectedItem, typedChar)
                         if (match != null) {
                             selectedItem = match.item.key

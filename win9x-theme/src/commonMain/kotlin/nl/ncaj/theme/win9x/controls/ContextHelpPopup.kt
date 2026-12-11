@@ -1,9 +1,8 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -407,15 +406,12 @@ internal fun ContextHelpPopupCard(
 ) {
     val colorScheme = Win9xTheme.colorScheme
     val shadowOffset = 2.dp
-    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onDismissRequest,
-            )
+            .pointerInput(onDismissRequest) {
+                detectTapGestures(onTap = { onDismissRequest() })
+            }
             .drawBehind {
                 val offsetPx = shadowOffset.toPx()
                 val cardWidth = (size.width - offsetPx).coerceAtLeast(0f)

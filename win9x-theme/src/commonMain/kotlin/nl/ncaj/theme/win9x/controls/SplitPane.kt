@@ -227,7 +227,7 @@ fun SplitPane(
     BoxWithConstraints(
         modifier = modifier
             .focusRequester(focusRequester)
-            .focusable()
+            .focusable(enabled = state.isDragging)
             .onPreviewKeyEvent { event ->
                 if (state.isDragging && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                     state.cancelDrag()

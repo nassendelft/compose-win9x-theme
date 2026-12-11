@@ -28,6 +28,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -43,6 +45,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.RegisterMnemonic
+import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
 import kotlin.math.roundToInt
@@ -226,15 +229,20 @@ fun MenuBar(
             }
 
             else -> {
-                val codePoint = event.utf16CodePoint
-                if (codePoint > 0) {
-                    val typed = codePoint.toChar()
-                    val matchedIndex = currentEntries.indexOfFirst { entry ->
-                        entry.enabled && entry.mnemonic != null && entry.mnemonic.equals(typed, ignoreCase = true)
-                    }
-                    if (matchedIndex != -1) {
-                        state.openMenu(matchedIndex)
-                        return true
+                if (!event.isCtrlPressed && !event.isMetaPressed) {
+                    val typed = event.utf16CodePoint
+                        .takeIf { it > 0 }
+                        ?.toChar()
+                        ?.takeIf { it.isLetterOrDigit() }
+                        ?: keyToMnemonicChar(event.key)
+                    if (typed != null) {
+                        val matchedIndex = currentEntries.indexOfFirst { entry ->
+                            entry.enabled && entry.mnemonic != null && entry.mnemonic.equals(typed, ignoreCase = true)
+                        }
+                        if (matchedIndex != -1) {
+                            state.openMenu(matchedIndex)
+                            return true
+                        }
                     }
                 }
                 false

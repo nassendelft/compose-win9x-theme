@@ -20,9 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -137,9 +140,18 @@ internal fun InWindowSecondaryWindowHost(
 
     val windowBody: @Composable () -> Unit = {
         val focusRequester = remember { FocusRequester() }
+        var allowFallbackFocus by remember { mutableStateOf(false) }
         if (modal) {
             LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
+                withFrameNanos { }
+                if (!focusRequester.requestFocus(FocusDirection.Enter)) {
+                    allowFallbackFocus = true
+                }
+            }
+            LaunchedEffect(allowFallbackFocus) {
+                if (allowFallbackFocus) {
+                    focusRequester.requestFocus()
+                }
             }
         }
 
@@ -179,8 +191,13 @@ internal fun InWindowSecondaryWindowHost(
                 .then(if (modal) Modifier.offset { dragOffset } else Modifier)
                 .then(sizeModifier)
                 .onSizeChanged { measuredSize = it }
+                .onFocusChanged { state ->
+                    if (state.hasFocus && !state.isFocused) {
+                        allowFallbackFocus = false
+                    }
+                }
                 .focusRequester(focusRequester)
-                .focusable()
+                .then(if (allowFallbackFocus) Modifier.focusable() else Modifier)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when {

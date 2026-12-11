@@ -23,12 +23,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -262,9 +266,18 @@ fun WizardFrame(
     }
 
     val focusRequester = remember { FocusRequester() }
+    var allowFallbackFocus by remember { mutableStateOf(false) }
     if (autoFocus) {
         LaunchedEffect(Unit) {
-            focusRequester.requestFocus()
+            withFrameNanos { }
+            if (!focusRequester.requestFocus(FocusDirection.Enter)) {
+                allowFallbackFocus = true
+            }
+        }
+        LaunchedEffect(allowFallbackFocus) {
+            if (allowFallbackFocus) {
+                focusRequester.requestFocus()
+            }
         }
     }
 
@@ -272,8 +285,13 @@ fun WizardFrame(
         modifier = modifier
             .widthIn(min = 380.dp, max = maxWidth)
             .width(IntrinsicSize.Max)
+            .onFocusChanged { state ->
+                if (state.hasFocus && !state.isFocused) {
+                    allowFallbackFocus = false
+                }
+            }
             .focusRequester(focusRequester)
-            .focusable()
+            .then(if (allowFallbackFocus) Modifier.focusable() else Modifier)
             .onKeyEvent { event ->
                 handleDialogKeyEvent(
                     event = event,

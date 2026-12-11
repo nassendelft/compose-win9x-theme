@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
@@ -553,13 +552,12 @@ fun TitleButton(
 
     Button(
         onClick = onClick,
-        modifier = modifier
-            .size(buttonSize)
-            .focusProperties { canFocus = false },
+        modifier = modifier.size(buttonSize),
         enabled = enabled,
         defaultPadding = PaddingValues(),
         interactionSource = interactionSource,
         borders = innerButtonBorders(),
+        focusable = false,
     ) {
         if (enabled) {
             Image(

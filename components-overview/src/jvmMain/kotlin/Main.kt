@@ -375,7 +375,7 @@ fun main() = application {
                             Text("Click ? in the title bar or right-click the checkbox for contextual help.")
                         }
                     },
-                    PropertySheetPage(title = "Advanced", mnemonic = 'A') {
+                    PropertySheetPage(title = "Advanced", mnemonic = 'v') {
                         Text("Advanced workspace settings.")
                     },
                 ),

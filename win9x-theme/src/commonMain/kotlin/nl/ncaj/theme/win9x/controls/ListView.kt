@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -210,6 +212,14 @@ class ListViewState(
     fun clearSelection() {
         editingIndex = null
         selectedIndices = emptySet()
+    }
+
+    internal fun ensureFocusedIndex(index: Int) {
+        if (index < 0) return
+        focusedIndex = index
+        if (anchorIndex < 0) {
+            anchorIndex = index
+        }
     }
 
     fun selectAll(
@@ -779,7 +789,14 @@ fun <T> ListView(
 
     val containerInteractionModifier = Modifier
         .focusRequester(focusRequester)
-        .onFocusChanged { isViewFocused = it.hasFocus }
+        .onFocusChanged { focusState ->
+            isViewFocused = focusState.hasFocus
+            if (focusState.isFocused && state.focusedIndex !in items.indices) {
+                items.indices.firstOrNull(itemEnabled)?.let { first ->
+                    state.ensureFocusedIndex(first)
+                }
+            }
+        }
         .focusable()
         .onKeyEvent(::handleKeyEvent)
         .onGloballyPositioned { viewportCoords = it }
@@ -948,14 +965,14 @@ fun <T> ListView(
                 .background(Win9xTheme.colorScheme.window)
                 .then(containerInteractionModifier)
                 .then(marqueeModifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
-                        focusRequester.requestFocus()
-                        state.clearSelection()
-                    },
-                ),
+                .pointerInput(focusRequester, state) {
+                    detectTapGestures(
+                        onTap = {
+                            focusRequester.requestFocus()
+                            state.clearSelection()
+                        },
+                    )
+                },
         ) {
             if (isHorizontal) {
                 FlowColumn(
@@ -1082,6 +1099,7 @@ fun HorizontalListView(
                 .fillMaxSize()
                 .background(Win9xTheme.colorScheme.window)
                 .horizontalScroll(horizontalScroll)
+                .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1108,6 +1126,7 @@ fun VerticalListView(
                 .fillMaxSize()
                 .background(Win9xTheme.colorScheme.window)
                 .verticalScroll(verticalScroll)
+                .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

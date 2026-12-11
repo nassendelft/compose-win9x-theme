@@ -401,21 +401,25 @@ private fun ListBoxExample() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OptionButton(
-                selected = mode == ListBoxSelectionMode.Single,
-                onClick = { mode = ListBoxSelectionMode.Single },
-                label = { Text("1") },
-            )
-            OptionButton(
-                selected = mode == ListBoxSelectionMode.Extended,
-                onClick = { mode = ListBoxSelectionMode.Extended },
-                label = { Text("Ext") },
-            )
-            OptionButton(
-                selected = mode == ListBoxSelectionMode.Multiple,
-                onClick = { mode = ListBoxSelectionMode.Multiple },
-                label = { Text("Multi") },
-            )
+            OptionButtonGroup {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OptionButton(
+                        selected = mode == ListBoxSelectionMode.Single,
+                        onClick = { mode = ListBoxSelectionMode.Single },
+                        label = { Text("1") },
+                    )
+                    OptionButton(
+                        selected = mode == ListBoxSelectionMode.Extended,
+                        onClick = { mode = ListBoxSelectionMode.Extended },
+                        label = { Text("Ext") },
+                    )
+                    OptionButton(
+                        selected = mode == ListBoxSelectionMode.Multiple,
+                        onClick = { mode = ListBoxSelectionMode.Multiple },
+                        label = { Text("Multi") },
+                    )
+                }
+            }
             Checkbox(
                 checked = enabled,
                 onCheckChange = { enabled = it },
@@ -1378,6 +1382,7 @@ private fun DialogAndMessageBoxExample() {
                 TextBox(
                     value = findText,
                     onValueChange = { findText = it },
+                    singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(inputFocusRequester),

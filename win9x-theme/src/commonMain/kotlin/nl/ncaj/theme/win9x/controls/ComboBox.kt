@@ -191,6 +191,7 @@ fun <T> ComboBox(
             enabled = enabled,
             scrollState = scrollState,
             itemLabel = { labels[it] },
+            focusable = false,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(listHeight),
