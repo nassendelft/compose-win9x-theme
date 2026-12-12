@@ -1338,4 +1338,112 @@ class KeyboardNavigationJvmTest {
         assertNotNull(controllerRef.activeEntry, "F1 should show contextual help for focused control")
         assertEquals("Helpful description", controllerRef.activeEntry?.text)
     }
+
+    @Test
+    fun menuBarRightThenDownNavigatesIntoSwitchedPopupMenu() = runComposeUiTest {
+        val menuBarState = MenuBarState()
+        var activated by mutableStateOf("")
+        var latestHelpState: MenuState? = null
+        var latestWindowState: MenuState? = null
+
+        setContent {
+            Win9xTheme {
+                MenuBar(
+                    state = menuBarState,
+                    modifier = Modifier.testTag("menubar"),
+                ) {
+                    menu(title = "Window", mnemonic = 'W') { s ->
+                        latestWindowState = s
+                        MenuItemLabel(
+                            label = "Resizable",
+                            mnemonic = 'R',
+                            selected = s.selectedItem == "resizable",
+                            modifier = Modifier.testTag("item-resizable").menuItem("resizable"),
+                            onClick = { activated = "resizable" },
+                        )
+                        MenuItemLabel(
+                            label = "Minimizable",
+                            mnemonic = 'M',
+                            selected = s.selectedItem == "minimizable",
+                            modifier = Modifier.testTag("item-minimizable").menuItem("minimizable"),
+                            onClick = { activated = "minimizable" },
+                        )
+                    }
+                    menu(title = "Help", mnemonic = 'H') { s ->
+                        latestHelpState = s
+                        MenuItemLabel(
+                            label = "About",
+                            mnemonic = 'A',
+                            selected = s.selectedItem == "about",
+                            modifier = Modifier.testTag("item-about").menuItem("about"),
+                            onClick = { activated = "about" },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Flow A: Open Window menu -> Right to Help -> Down selects About -> Enter activates About
+        runOnIdle { menuBarState.openMenu(0) }
+        waitForIdle()
+        assertTrue(menuBarState.isMenuOpen)
+        assertEquals(0, menuBarState.activeIndex)
+
+        onNodeWithTag("item-resizable").performKeyInput { pressKey(Key.DirectionRight) }
+        waitForIdle()
+        assertEquals(1, menuBarState.activeIndex, "Right in open Window menu should switch to Help")
+        assertTrue(menuBarState.isMenuOpen, "Help menu should remain open after Right")
+
+        onNodeWithTag("item-about").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertEquals(
+            "about",
+            latestHelpState?.selectedItem,
+            "Down after switching menus with Right must select first item in Help menu",
+        )
+
+        onNodeWithTag("item-about").performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals("about", activated, "Enter must activate selected item in switched Help menu")
+        assertFalse(menuBarState.isMenuOpen, "Activating item should dismiss menu")
+
+        // Flow B: Focus MenuBar (closed) -> Right to Help -> Down opens Help -> Down selects About
+        activated = ""
+        runOnIdle { menuBarState.enterMenuBarMode(0) }
+        waitForIdle()
+        assertEquals(0, menuBarState.activeIndex)
+        assertFalse(menuBarState.isMenuOpen)
+
+        onNodeWithTag("menubar").performKeyInput { pressKey(Key.DirectionRight) }
+        waitForIdle()
+        assertEquals(1, menuBarState.activeIndex, "Right in MenuBar mode should move to Help")
+        assertFalse(menuBarState.isMenuOpen)
+
+        onNodeWithTag("menubar").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertEquals(1, menuBarState.activeIndex)
+        assertTrue(menuBarState.isMenuOpen, "Down in MenuBar mode after Right should open Help menu")
+
+        onNodeWithTag("item-about").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertEquals(
+            "about",
+            latestHelpState?.selectedItem,
+            "Down in newly opened Help menu should select About",
+        )
+
+        // Switch back Left to Window and verify Down selects Resizable in the newly created Window MenuState
+        onNodeWithTag("item-about").performKeyInput { pressKey(Key.DirectionLeft) }
+        waitForIdle()
+        assertEquals(0, menuBarState.activeIndex)
+        assertTrue(menuBarState.isMenuOpen)
+
+        onNodeWithTag("item-resizable").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertEquals(
+            "resizable",
+            latestWindowState?.selectedItem,
+            "Down after switching back Left to Window should select Resizable",
+        )
+    }
 }

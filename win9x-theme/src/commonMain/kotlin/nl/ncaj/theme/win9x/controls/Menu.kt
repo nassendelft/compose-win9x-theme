@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -932,8 +933,10 @@ fun Menu(
                 },
             content = {
                 rootScope.cascadeMenus.clear()
-                MenuContent {
-                    rootScope.content(state)
+                key(state) {
+                    MenuContent {
+                        rootScope.content(state)
+                    }
                 }
 
                 val pendingSubmenus = ArrayDeque<CascadeMenuItem>()
@@ -948,8 +951,10 @@ fun Menu(
                         depth = current.depth + 1,
                         parentMenuKey = current.key,
                     )
-                    MenuContent(Modifier.layoutId(current.key)) {
-                        current.content(childScope)
+                    key(state, current.key) {
+                        MenuContent(Modifier.layoutId(current.key)) {
+                            current.content(childScope)
+                        }
                     }
 
                     pendingSubmenus.addAll(childScope.cascadeMenus)

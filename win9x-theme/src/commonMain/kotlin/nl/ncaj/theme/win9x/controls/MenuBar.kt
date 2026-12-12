@@ -187,6 +187,7 @@ fun MenuBar(
     var barHeightPx by remember { mutableIntStateOf(0) }
     val focusRequester = remember { FocusRequester() }
     val activeMenuState = remember(state.activeIndex) { MenuState() }
+    val currentActiveMenuState by rememberUpdatedState(activeMenuState)
     val hostController = LocalMenuBarHostController.current
 
     if (hostController != null) {
@@ -309,14 +310,14 @@ fun MenuBar(
                                     val posInMenu = Offset(pos.x - titleLeft, pos.y - barHeightPx.toFloat())
                                     draggedIntoMenu = true
                                     lastMenuPos = posInMenu
-                                    activeMenuState.hitTestAndHover(posInMenu)
+                                    currentActiveMenuState.hitTestAndHover(posInMenu)
                                 }
 
                                 change.consume()
                                 if (!change.pressed) {
                                     if (draggedIntoMenu && lastMenuPos != null) {
-                                        val activated = activeMenuState.activateAtPosition(lastMenuPos)
-                                        if (!activated && activeMenuState.visibleMenus.isEmpty()) {
+                                        val activated = currentActiveMenuState.activateAtPosition(lastMenuPos)
+                                        if (!activated && currentActiveMenuState.visibleMenus.isEmpty()) {
                                             state.closeMenu()
                                         }
                                     }

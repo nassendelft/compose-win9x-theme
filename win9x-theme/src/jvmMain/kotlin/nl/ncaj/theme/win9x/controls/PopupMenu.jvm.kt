@@ -50,6 +50,8 @@ actual fun PopupMenu(
     val density = LocalDensity.current
     val currentOnDismissRequested by rememberUpdatedState(onDismissRequested)
     val currentOnMenuBarNavigate by rememberUpdatedState(onMenuBarNavigate)
+    val currentMenuState by rememberUpdatedState(menuState)
+    val currentMenu by rememberUpdatedState(menu)
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
         providedWindow
@@ -134,7 +136,7 @@ actual fun PopupMenu(
     SwingDialog(
         visible = true,
         onPreviewKeyEvent = { event ->
-            menuState.handleKeyEvent(
+            currentMenuState.handleKeyEvent(
                 event = event,
                 onDismissRequested = currentOnDismissRequested,
                 onMenuBarNavigate = currentOnMenuBarNavigate,
@@ -198,10 +200,11 @@ actual fun PopupMenu(
             modifier = Modifier
                 .wrapContentSize(align = Alignment.TopStart, unbounded = true)
                 .onSizeChanged { measuredContentSize = it },
-            state = menuState,
+            state = currentMenuState,
             onDismissRequested = currentOnDismissRequested,
             onMenuBarNavigate = currentOnMenuBarNavigate,
-            content = menu,
+            requestFocusOnAppear = true,
+            content = currentMenu,
         )
     }
 }
