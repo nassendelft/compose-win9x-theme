@@ -2,6 +2,7 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -15,11 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.SwingDialog
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.Dimension
@@ -50,6 +54,24 @@ internal actual fun DropDownPopup(
     onPreviewKeyEvent: (KeyEvent) -> Boolean,
     content: @Composable () -> Unit,
 ) {
+    if (GraphicsEnvironment.isHeadless()) {
+        val widthDp = with(LocalDensity.current) { anchorWidthPx.toDp() }
+        Popup(
+            offset = IntOffset(0, anchorHeightPx),
+            onDismissRequest = onDismissRequest,
+            properties = PopupProperties(focusable = focusable),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(widthDp)
+                    .onPreviewKeyEvent(onPreviewKeyEvent),
+            ) {
+                content()
+            }
+        }
+        return
+    }
+
     val density = LocalDensity.current
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
     val currentOnPreviewKeyEvent by rememberUpdatedState(onPreviewKeyEvent)

@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import nl.ncaj.theme.win9x.ClampedContextMenuPositionProvider
 import nl.ncaj.theme.win9x.clampPopupPosition
 import java.awt.AWTEvent
 import java.awt.Dialog
@@ -47,6 +50,24 @@ actual fun PopupMenu(
     onMenuBarNavigate: ((Int) -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
+    if (GraphicsEnvironment.isHeadless()) {
+        val positionProvider = remember(offset) { ClampedContextMenuPositionProvider(offset) }
+        Popup(
+            popupPositionProvider = positionProvider,
+            onDismissRequest = onDismissRequested,
+            properties = PopupProperties(focusable = true),
+        ) {
+            Menu(
+                state = menuState,
+                onDismissRequested = onDismissRequested,
+                onMenuBarNavigate = onMenuBarNavigate,
+                requestFocusOnAppear = true,
+                content = menu,
+            )
+        }
+        return
+    }
+
     val density = LocalDensity.current
     val currentOnDismissRequested by rememberUpdatedState(onDismissRequested)
     val currentOnMenuBarNavigate by rememberUpdatedState(onMenuBarNavigate)

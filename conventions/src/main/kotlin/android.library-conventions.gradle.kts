@@ -24,7 +24,7 @@ android {
 
 kotlin {
     androidTarget {
-        publishLibraryVariants()
+        publishLibraryVariants("release")
     }
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
