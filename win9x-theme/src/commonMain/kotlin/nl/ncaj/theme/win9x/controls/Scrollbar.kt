@@ -56,6 +56,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.checkeredBackground
 import nl.ncaj.theme.win9x.vector.ArrowDown
@@ -614,6 +615,24 @@ fun VerticalScrollBar(
     disableArrowButtonsIfNotScrollable = disableArrowButtonsIfNotScrollable,
 )
 
+/**
+ * Resolves the Win9x scrollbar shaft background following Win32 `DefWndControlColor` /
+ * `SCROLL_DrawInterior` behavior: returns a solid [ColorScheme.scrollbar] fill when
+ * [ColorScheme.scrollbar] is customized to differ from both [ColorScheme.buttonFace] and
+ * [ColorScheme.window] or when [ColorScheme.buttonHighlight] differs from [ColorScheme.window]
+ * (as in Windows 98 tinted and High Contrast schemes); otherwise returns `null` to indicate the
+ * classic 50% checkerboard dither of [ColorScheme.buttonFace] and [ColorScheme.buttonHighlight].
+ */
+internal fun resolveScrollbarShaftSolidColor(colorScheme: ColorScheme): Color? {
+    val hasExplicitScrollbarColor =
+        colorScheme.scrollbar != colorScheme.buttonFace && colorScheme.scrollbar != colorScheme.window
+    return if (hasExplicitScrollbarColor || colorScheme.buttonHighlight != colorScheme.window) {
+        colorScheme.scrollbar
+    } else {
+        null
+    }
+}
+
 @Composable
 private fun Scrollbar(
     modifier: Modifier = Modifier,
@@ -667,13 +686,21 @@ private fun Scrollbar(
     val decreaseEnabled = !disableArrowButtonsIfNotScrollable || (isScrollable && adapter.canScrollBackward)
     val increaseEnabled = !disableArrowButtonsIfNotScrollable || (isScrollable && adapter.canScrollForward)
 
+    val colorScheme = Win9xTheme.colorScheme
+    val solidShaftColor = resolveScrollbarShaftSolidColor(colorScheme)
+    val shaftBackgroundModifier = if (solidShaftColor != null) {
+        Modifier.background(solidShaftColor)
+    } else {
+        Modifier.checkeredBackground(
+            colorScheme.buttonFace,
+            colorScheme.buttonHighlight,
+        )
+    }
+
     Layout(
         modifier = modifier
             .pointerHoverIcon(PointerIcon.Default)
-            .checkeredBackground(
-                Win9xTheme.colorScheme.buttonFace,
-                Win9xTheme.colorScheme.buttonHighlight,
-            )
+            .then(shaftBackgroundModifier)
             .drawBehind {
                 if (pressedShaftDirection != 0 && showThumb) {
                     val thumbRange = thumbPixelRange(sliderAdapter, scrollThickness)

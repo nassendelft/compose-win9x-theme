@@ -287,7 +287,7 @@ fun OptionButton(
                     Backgrounds.optionButton(
                         backgroundColor = visual.fillColor,
                         outerTopLeftColor = colorScheme.buttonShadow,
-                        innerTopLeftColor = colorScheme.windowFrame,
+                        innerTopLeftColor = colorScheme.buttonDarkShadow,
                         innerBottomRightColor = colorScheme.buttonLight,
                         outerBottomRightColor = colorScheme.buttonHighlight,
                     )

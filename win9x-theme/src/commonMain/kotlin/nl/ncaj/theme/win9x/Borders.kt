@@ -25,9 +25,9 @@ fun Modifier.groupingBorder() = composed {
 
 fun Modifier.windowBorder() = composed {
     win9xBorder(
-        outerStartTop = Win9xTheme.colorScheme.buttonFace,
+        outerStartTop = Win9xTheme.colorScheme.buttonLight,
         innerStartTop = Win9xTheme.colorScheme.buttonHighlight,
-        outerEndBottom = Win9xTheme.colorScheme.windowFrame,
+        outerEndBottom = Win9xTheme.colorScheme.buttonDarkShadow,
         innerEndBottom = Win9xTheme.colorScheme.buttonShadow,
         borderWidth = Win9xTheme.borderWidthPx,
     )
@@ -37,9 +37,9 @@ fun Modifier.sunkenBorder(size: Dp = Dp.Unspecified) = composed {
     val resolvedSize = if (size == Dp.Unspecified) Win9xTheme.borderWidthDp else size
     win9xBorder(
         outerStartTop = Win9xTheme.colorScheme.buttonShadow,
-        innerStartTop = Win9xTheme.colorScheme.windowFrame,
+        innerStartTop = Win9xTheme.colorScheme.buttonDarkShadow,
         outerEndBottom = Win9xTheme.colorScheme.buttonHighlight,
-        innerEndBottom = Win9xTheme.colorScheme.buttonFace,
+        innerEndBottom = Win9xTheme.colorScheme.buttonLight,
         borderWidth = with(LocalDensity.current) { resolvedSize.toPx() },
     )
         .padding(resolvedSize)
@@ -82,8 +82,8 @@ fun Modifier.defaultButtonBorder(pressed: Boolean = false) = composed {
                     inset(singleBorderWidthPx) {
                         drawWin9xBorder(
                             outerStartTop = colorScheme.buttonHighlight,
-                            innerStartTop = colorScheme.buttonFace,
-                            outerEndBottom = colorScheme.windowFrame,
+                            innerStartTop = colorScheme.buttonLight,
+                            outerEndBottom = colorScheme.buttonDarkShadow,
                             innerEndBottom = colorScheme.buttonShadow,
                             borderWidth = borderWidthPx,
                         )
@@ -115,9 +115,9 @@ internal fun buttonNormalBorderSpec(
     borderWidth: Float,
 ) = Win9xBorder(
     outerStartTop = colorScheme.buttonHighlight,
-    innerStartTop = colorScheme.buttonFace,
+    innerStartTop = colorScheme.buttonLight,
     innerEndBottom = colorScheme.buttonShadow,
-    outerEndBottom = colorScheme.windowFrame,
+    outerEndBottom = colorScheme.buttonDarkShadow,
     borderWidth = borderWidth,
 )
 
@@ -125,9 +125,9 @@ internal fun buttonPressedBorderSpec(
     colorScheme: ColorScheme,
     borderWidth: Float,
 ) = Win9xBorder(
-    outerStartTop = colorScheme.windowFrame,
+    outerStartTop = colorScheme.buttonDarkShadow,
     innerStartTop = colorScheme.buttonShadow,
-    innerEndBottom = colorScheme.buttonFace,
+    innerEndBottom = colorScheme.buttonLight,
     outerEndBottom = colorScheme.buttonHighlight,
     borderWidth = borderWidth,
 )
@@ -136,10 +136,10 @@ internal fun innerButtonNormalBorderSpec(
     colorScheme: ColorScheme,
     borderWidth: Float,
 ) = Win9xBorder(
-    outerStartTop = colorScheme.buttonFace,
+    outerStartTop = colorScheme.buttonLight,
     innerStartTop = colorScheme.buttonHighlight,
     innerEndBottom = colorScheme.buttonShadow,
-    outerEndBottom = colorScheme.windowFrame,
+    outerEndBottom = colorScheme.buttonDarkShadow,
     borderWidth = borderWidth,
 )
 

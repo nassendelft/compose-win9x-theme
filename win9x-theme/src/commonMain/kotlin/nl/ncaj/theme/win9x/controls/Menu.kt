@@ -69,6 +69,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
@@ -257,7 +258,7 @@ fun MenuItemCascade(
                     contentDescription = null,
                     modifier = Modifier.rotate(-90f),
                     colorFilter = ColorFilter.tint(
-                        if (selected) colorScheme.highlightText else colorScheme.buttonText
+                        if (selected) colorScheme.highlightText else colorScheme.menuText
                     ),
                 )
             }
@@ -294,7 +295,7 @@ fun MenuItemOptionButton(
                     colorFilter = ColorFilter.tint(
                         when {
                             selected -> Win9xTheme.colorScheme.highlightText
-                            enabled -> Win9xTheme.colorScheme.buttonText
+                            enabled -> Win9xTheme.colorScheme.menuText
                             else -> Win9xTheme.colorScheme.grayText
                         }
                     ),
@@ -333,7 +334,7 @@ fun MenuItemCheckBox(
                     colorFilter = ColorFilter.tint(
                         when {
                             selected -> Win9xTheme.colorScheme.highlightText
-                            enabled -> Win9xTheme.colorScheme.buttonText
+                            enabled -> Win9xTheme.colorScheme.menuText
                             else -> Win9xTheme.colorScheme.grayText
                         }
                     ),
@@ -1010,12 +1011,16 @@ private fun MenuContent(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colorScheme = Win9xTheme.colorScheme
     val metrics = remember { MenuLevelMetrics() }
-    CompositionLocalProvider(LocalMenuLevelMetrics provides metrics) {
+    CompositionLocalProvider(
+        LocalMenuLevelMetrics provides metrics,
+        LocalDefaultTextColor provides colorScheme.menuText,
+    ) {
         Column(
             modifier = modifier
                 .width(IntrinsicSize.Max)
-                .background(Win9xTheme.colorScheme.buttonFace)
+                .background(colorScheme.menu)
                 .windowBorder()
                 .padding(Win9xTheme.borderWidthDp),
             content = content,

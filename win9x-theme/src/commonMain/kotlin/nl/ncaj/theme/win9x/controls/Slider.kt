@@ -81,8 +81,8 @@ internal fun resolveSliderVisualState(
     colorScheme: ColorScheme,
 ): SliderVisualState = SliderVisualState(
     ditherThumb = !enabled || isPressed,
-    trackInnerStartTopColor = if (enabled) colorScheme.windowFrame else colorScheme.buttonFace,
-    tickColor = if (enabled) colorScheme.windowFrame else colorScheme.grayText,
+    trackInnerStartTopColor = if (enabled) colorScheme.buttonDarkShadow else colorScheme.buttonFace,
+    tickColor = if (enabled) colorScheme.buttonDarkShadow else colorScheme.grayText,
     tickHighlightColor = if (enabled) null else colorScheme.buttonHighlight,
 )
 
@@ -183,13 +183,20 @@ fun Slider(
         colorScheme = colorScheme,
     )
 
-    val thumbVector = remember(thumbShape, colorScheme, visualState.ditherThumb) {
+    val thumbVector = remember(
+        thumbShape,
+        colorScheme.buttonHighlight,
+        colorScheme.buttonFace,
+        colorScheme.buttonShadow,
+        colorScheme.buttonDarkShadow,
+        visualState.ditherThumb,
+    ) {
         Icons.sliderThumb(
             shape = thumbShape,
             highlightColor = colorScheme.buttonHighlight,
             faceColor = colorScheme.buttonFace,
             shadowColor = colorScheme.buttonShadow,
-            frameColor = colorScheme.windowFrame,
+            frameColor = colorScheme.buttonDarkShadow,
             ditherColor = if (visualState.ditherThumb) colorScheme.buttonHighlight else null,
         )
     }
@@ -385,7 +392,7 @@ fun Slider(
                 modifier = Modifier.win9xBorder(
                     outerStartTop = colorScheme.buttonShadow,
                     innerStartTop = visualState.trackInnerStartTopColor,
-                    innerEndBottom = colorScheme.buttonFace,
+                    innerEndBottom = colorScheme.buttonLight,
                     outerEndBottom = colorScheme.buttonHighlight,
                     borderWidth = Win9xTheme.borderWidthPx,
                 )

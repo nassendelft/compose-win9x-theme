@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.DashedHorizontalLine
 import nl.ncaj.theme.win9x.DashedVerticalLine
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawDashFocus
 import nl.ncaj.theme.win9x.resolveFocusDashColor
@@ -357,7 +358,7 @@ fun TreeViewItem(
 
     val labelBackground = when {
         !resolvedEnabled || !resolvedSelected -> Color.Transparent
-        resolvedTreeFocused -> colorScheme.selection
+        resolvedTreeFocused -> colorScheme.highlight
         else -> colorScheme.buttonFace
     }
     val useSelectedTextColor = resolvedEnabled && resolvedSelected && resolvedTreeFocused
@@ -417,10 +418,22 @@ fun TreeViewItem(
             Spacer(Modifier.width(4.dp))
         }
 
+        val itemTextColor = if (resolvedEnabled && resolvedSelected && !resolvedTreeFocused) {
+            colorScheme.buttonText
+        } else {
+            colorScheme.windowText
+        }
+
         Text(
             text = label,
             enabled = resolvedEnabled,
             selected = useSelectedTextColor,
+            style = resolveTextStyle(
+                typography = Win9xTheme.typography,
+                enabled = resolvedEnabled,
+                selected = useSelectedTextColor,
+                defaultTextColor = itemTextColor,
+            ),
             modifier = Modifier
                 .background(labelBackground)
                 .then(
@@ -459,18 +472,20 @@ fun TreeView(
         verticalScrollbarAdapter = rememberScrollbarAdapter(lazyListState),
         modifier = modifier.sunkenBorder(),
     ) {
-        TreeViewContent(
-            state = state,
-            collapsable = collapsable,
-            showRelationship = showRelationship,
-            lazyListState = lazyListState,
-            onItemActivate = onItemActivate,
-            content = content,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Win9xTheme.colorScheme.window)
-                .horizontalScroll(horizontalScroll),
-        )
+        CompositionLocalProvider(LocalDefaultTextColor provides Win9xTheme.colorScheme.windowText) {
+            TreeViewContent(
+                state = state,
+                collapsable = collapsable,
+                showRelationship = showRelationship,
+                lazyListState = lazyListState,
+                onItemActivate = onItemActivate,
+                content = content,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Win9xTheme.colorScheme.window)
+                    .horizontalScroll(horizontalScroll),
+            )
+        }
     }
 }
 

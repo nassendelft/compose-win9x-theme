@@ -541,9 +541,9 @@ private class TabMeasurePolicy(
 private fun Modifier.tabsContentBorder() = composed {
     win9xBorder(
         outerStartTop = Win9xTheme.colorScheme.buttonHighlight,
-        innerStartTop = Win9xTheme.colorScheme.buttonFace,
+        innerStartTop = Win9xTheme.colorScheme.buttonLight,
         innerEndBottom = Win9xTheme.colorScheme.buttonShadow,
-        outerEndBottom = Win9xTheme.colorScheme.windowFrame,
+        outerEndBottom = Win9xTheme.colorScheme.buttonDarkShadow,
         borderWidth = Win9xTheme.borderWidthPx,
     )
 }
@@ -553,7 +553,7 @@ private fun Modifier.tabBorder(
     seamOverlapPx: Float,
 ): Modifier = composed {
     val outerStartTop = Win9xTheme.colorScheme.buttonHighlight
-    val outerEndBottom = Win9xTheme.colorScheme.windowFrame
+    val outerEndBottom = Win9xTheme.colorScheme.buttonDarkShadow
     val innerEndBottom = Win9xTheme.colorScheme.buttonShadow
     val background = Win9xTheme.colorScheme.buttonFace
     val strokeWidth = Win9xTheme.singleBorderWidthPx

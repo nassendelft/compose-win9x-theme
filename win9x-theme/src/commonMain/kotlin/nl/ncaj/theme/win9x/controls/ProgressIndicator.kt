@@ -42,7 +42,7 @@ internal fun calculateProgressBlockCount(
 fun ProgressIndicator(
     progress: Float,
     modifier: Modifier = Modifier,
-    color: Color = Win9xTheme.colorScheme.selection,
+    color: Color = Win9xTheme.colorScheme.highlight,
     blockWidth: Dp = 8.dp,
     blockSpacing: Dp = 2.dp,
 ) {

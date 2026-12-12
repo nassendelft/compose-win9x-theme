@@ -1,3 +1,4 @@
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -19,7 +20,9 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
     Win9xTheme {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Win9xTheme.colorScheme.desktop),
         ) {
             Window(
                 title = "Win9x theme for Jetpack Compose - Component Overview",

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.LocalContentEnabled
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.keyToMnemonicChar
@@ -371,7 +372,10 @@ fun ListBox(
                 }
             },
     ) {
-        CompositionLocalProvider(LocalContentEnabled provides enabled) {
+        CompositionLocalProvider(
+            LocalContentEnabled provides enabled,
+            LocalDefaultTextColor provides colorScheme.windowText,
+        ) {
             Column(
                 modifier = Modifier
                     .weight(1f)

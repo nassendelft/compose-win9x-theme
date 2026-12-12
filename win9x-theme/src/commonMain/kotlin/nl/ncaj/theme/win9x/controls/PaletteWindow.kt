@@ -334,6 +334,7 @@ fun PaletteWindowFrame(
                 else -> false
             }
         },
+        isActive = isActive,
         sizeGrip = sizeGripComposable,
         fillContentHeight = fillContentHeight,
         minHeight = 40.dp,

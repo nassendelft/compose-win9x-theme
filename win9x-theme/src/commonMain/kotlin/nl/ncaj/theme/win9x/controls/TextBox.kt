@@ -256,10 +256,10 @@ fun TextBox(
     val focusRequester = remember { FocusRequester() }
     var undoValue by remember { mutableStateOf<TextFieldValue?>(null) }
 
-    val selectionColors = remember(colorScheme.selection) {
+    val selectionColors = remember(colorScheme.highlight) {
         TextSelectionColors(
-            handleColor = colorScheme.selection,
-            backgroundColor = colorScheme.selection.copy(alpha = 0.35f),
+            handleColor = colorScheme.highlight,
+            backgroundColor = colorScheme.highlight.copy(alpha = 0.35f),
         )
     }
 
@@ -280,7 +280,11 @@ fun TextBox(
         BasicTextField(
             value = value,
             onValueChange = { next -> applyEdit(next) },
-            textStyle = if (visual.useDisabledText) Win9xTheme.typography.disabled else Win9xTheme.typography.default,
+            textStyle = if (visual.useDisabledText) {
+                Win9xTheme.typography.disabled
+            } else {
+                Win9xTheme.typography.default.copy(color = colorScheme.windowText)
+            },
             modifier = modifier
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->

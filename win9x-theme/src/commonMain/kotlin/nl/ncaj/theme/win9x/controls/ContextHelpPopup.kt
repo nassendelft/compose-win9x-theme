@@ -418,7 +418,7 @@ internal fun ContextHelpPopupCard(
                 val cardHeight = (size.height - offsetPx).coerceAtLeast(0f)
                 if (cardWidth > 0f && cardHeight > 0f) {
                     drawRect(
-                        color = colorScheme.windowFrame.copy(alpha = 0.35f),
+                        color = colorScheme.buttonDarkShadow.copy(alpha = 0.35f),
                         topLeft = Offset(offsetPx, offsetPx),
                         size = Size(cardWidth, cardHeight),
                     )

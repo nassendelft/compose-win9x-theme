@@ -332,7 +332,7 @@ class FocusUiJvmTest {
         waitForIdle()
         val focused = onNodeWithTag("ddl").capturePixels()
 
-        val selectionPixels = countNewPixelsOfColor(unfocused, focused, defaultScheme.selection)
+        val selectionPixels = countNewPixelsOfColor(unfocused, focused, defaultScheme.highlight)
         val expectedDashColor = resolveFocusDashColor(Color.Unspecified, onSelection = true, colorScheme = defaultScheme)
         val dashPixels = countNewPixelsOfColor(unfocused, focused, expectedDashColor)
 
@@ -843,13 +843,13 @@ class FocusUiJvmTest {
 
         // MenuBar inactive -> enter menu bar mode -> selection highlight appears on "File"
         val barBefore = onNodeWithTag("menuBar").capturePixels()
-        assertEquals(0, countPixelsOfColor(barBefore, defaultScheme.selection))
+        assertEquals(0, countPixelsOfColor(barBefore, defaultScheme.highlight))
 
         runOnIdle { menuBarState.enterMenuBarMode(0) }
         waitForIdle()
         val barActive0 = onNodeWithTag("menuBar").capturePixels()
         assertTrue(
-            countPixelsOfColor(barActive0, defaultScheme.selection) >= 50,
+            countPixelsOfColor(barActive0, defaultScheme.highlight) >= 50,
             "Active MenuBar title should render selection highlight",
         )
 
@@ -868,13 +868,13 @@ class FocusUiJvmTest {
         }
         waitForIdle()
         val menuBefore = onNodeWithTag("menu").capturePixels()
-        assertEquals(0, countPixelsOfColor(menuBefore, defaultScheme.selection))
+        assertEquals(0, countPixelsOfColor(menuBefore, defaultScheme.highlight))
 
         onNodeWithTag("menu").performKeyInput { pressKey(Key.DirectionDown) }
         waitForIdle()
         val menuAfterDown = onNodeWithTag("menu").capturePixels()
         assertTrue(
-            countPixelsOfColor(menuAfterDown, defaultScheme.selection) >= 50,
+            countPixelsOfColor(menuAfterDown, defaultScheme.highlight) >= 50,
             "DirectionDown in Menu should highlight the active MenuItemLabel",
         )
     }

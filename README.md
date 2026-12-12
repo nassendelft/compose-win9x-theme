@@ -27,7 +27,7 @@ A self-contained Windows 95 / 98 theme and component library for **Compose Multi
 - **Standalone Components**: Built directly on Compose Foundation/UI primitives with no Material Design dependency.
 - **Multiplatform Targets**: Supports **JVM (Desktop)**, **Android** (`minSdk = 26`), and **WasmJS (Browser)**. Desktop JVM is the primary target with full OS window and popup integration.
 - **Authentic Windows 9x HIG Behavior**:
-  - Bundled `MS Sans Serif` (regular and bold) typography and 17 system color tokens (`ColorScheme`).
+  - Bundled `MS Sans Serif` (regular and bold) typography, all 28 documented Windows 95/98 `GetSysColor` system color tokens (`ColorScheme`), and classic built-in palettes (`Win9xColorSchemes`).
   - Dialog Base Unit (DLU) sizing constants (`Win9xMetrics`) and pixel-crisp 1dp/2dp 3D beveled borders.
   - Classic pointer and keyboard semantics: drag-off press cancellation (`win9xClickable`), press-and-hold auto-repeat (`win9xAutoRepeatPress`), focus dashes, `Alt+<key>` mnemonics, and right-click / `Shift+F10` / `Menu` context menus.
   - Automatic disabled/engraved styling propagation via `LocalContentEnabled`.
@@ -131,8 +131,9 @@ Win9xTheme {
 
 `Win9xTheme(colorScheme, typography)` provides theme tokens accessible via `Win9xTheme.colorScheme` and `Win9xTheme.typography`, as well as border width metrics (`singleBorderWidthDp` = `1.dp`, `borderWidthDp` = `2.dp`).
 
-- **`ColorScheme`** exposes 17 classic Windows 9x system color tokens (all customizable via constructor or `.copy(...)`):  
-  `windowFrame`, `buttonFace`, `buttonHighlight`, `buttonShadow`, `buttonLight`, `selection`, `activeCaption`, `captionText`, `inactiveCaption`, `inactiveCaptionText`, `window`, `windowText`, `buttonText`, `grayText`, `highlightText`, `infoBackground`, and `infoText`.
+- **`ColorScheme`** exposes all 28 documented Windows 95/98 `GetSysColor` (`winuser.h`) system color tokens (all customizable via constructor or `.copy(...)`):  
+  `scrollbar`, `desktop`, `activeCaption`, `inactiveCaption`, `menu`, `window`, `windowFrame`, `menuText`, `windowText`, `captionText`, `activeBorder`, `inactiveBorder`, `appWorkspace`, `highlight`, `highlightText`, `buttonFace`, `buttonShadow`, `grayText`, `buttonText`, `inactiveCaptionText`, `buttonHighlight`, `buttonDarkShadow`, `buttonLight`, `infoText`, `infoBackground`, `hotLight`, `gradientActiveCaption`, and `gradientInactiveCaption`.
+- **`Win9xColorSchemes`** provides ready-to-use classic Windows 9x palettes: `windowsStandard()` (Windows 95 solid title bars), `windows98()` (Windows 98 gradient title bars), `desert()`, `rainyDay()`, `highContrastBlack()`, `highContrastWhite()`, and `highContrast1()`.
 - **`Typography`** configures `default`, `disabled`, `caption`, and `focused` text styles using the bundled `MS Sans Serif` regular and bold fonts.
 - **`LocalContentEnabled`** propagates enabled/disabled state down the composition tree so child `Text` and controls automatically render in the engraved unavailable style when a parent container is disabled.
 

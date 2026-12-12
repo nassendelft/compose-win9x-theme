@@ -2,6 +2,7 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.vector.Cross
 import nl.ncaj.theme.win9x.vector.Icons
@@ -262,6 +266,15 @@ internal fun combineKeyboardResizeEdge(
     else -> currentEdge
 }
 
+internal fun resolveTitleBarColors(
+    isActive: Boolean,
+    colorScheme: ColorScheme,
+): Pair<Color, Color> = if (isActive) {
+    colorScheme.activeCaption to colorScheme.gradientActiveCaption
+} else {
+    colorScheme.inactiveCaption to colorScheme.gradientInactiveCaption
+}
+
 @Composable
 fun TitleBar(
     modifier: Modifier = Modifier,
@@ -270,12 +283,17 @@ fun TitleBar(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colorScheme = Win9xTheme.colorScheme
-    val backgroundColor = if (isActive) colorScheme.activeCaption else colorScheme.inactiveCaption
+    val (startColor, endColor) = resolveTitleBarColors(isActive = isActive, colorScheme = colorScheme)
+    val backgroundModifier = if (startColor == endColor) {
+        Modifier.background(startColor)
+    } else {
+        Modifier.background(Brush.horizontalGradient(listOf(startColor, endColor)))
+    }
     val barHeight = if (style == WindowStyle.Palette) 15.dp else 18.dp
 
     Row(
         modifier = modifier
-            .background(backgroundColor)
+            .then(backgroundModifier)
             .height(barHeight)
             .defaultMinSize(minWidth = 100.dp)
             .padding(horizontal = 2.dp),
@@ -465,6 +483,7 @@ fun Window(
 ) {
     Window(
         modifier = modifier,
+        isActive = isActive,
         menuBar = menuBar,
         statusBar = statusBar,
         statusBarMessage = statusBarMessage,
@@ -488,6 +507,7 @@ fun Window(
 fun Window(
     titleBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
     menuBar: (@Composable () -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
     statusBarMessage: String? = null,
@@ -496,11 +516,15 @@ fun Window(
     minHeight: Dp = 100.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val colorScheme = Win9xTheme.colorScheme
+    val sizingBorderColor = if (isActive) colorScheme.activeBorder else colorScheme.inactiveBorder
     Column(
         modifier = modifier
-            .background(Win9xTheme.colorScheme.buttonFace)
+            .background(colorScheme.buttonFace)
             .windowBorder()
-            .padding(Win9xTheme.borderWidthDp + 2.dp)
+            .padding(Win9xTheme.borderWidthDp)
+            .border(Win9xTheme.singleBorderWidthDp, sizingBorderColor)
+            .padding(2.dp)
             .defaultMinSize(minHeight = minHeight)
     ) {
         titleBar()

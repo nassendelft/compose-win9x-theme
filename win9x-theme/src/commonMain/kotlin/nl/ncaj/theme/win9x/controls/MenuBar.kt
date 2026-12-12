@@ -1,5 +1,6 @@
 package nl.ncaj.theme.win9x.controls
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -44,7 +46,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.RegisterMnemonic
+import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
@@ -251,13 +255,17 @@ fun MenuBar(
         }
     }
 
+    val colorScheme = Win9xTheme.colorScheme
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(colorScheme.menu)
             .focusRequester(focusRequester)
             .focusable(enabled = state.activeIndex != null && !state.isMenuOpen)
             .onPreviewKeyEvent(::handleMenuBarKeyEvent),
     ) {
+        CompositionLocalProvider(LocalDefaultTextColor provides colorScheme.menuText) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -360,6 +368,7 @@ fun MenuBar(
                     )
                 }
             }
+        }
         }
 
         val openIndex = state.activeIndex

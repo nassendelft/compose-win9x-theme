@@ -475,6 +475,7 @@ internal actual fun SecondaryWindowHost(
                     },
                     onResizeCancel = { cancelDrag() },
                 ),
+                isActive = effectiveActive,
                 sizeGrip = sizeGripComposable,
                 fillContentHeight = fillHeight,
                 minHeight = minHeight,

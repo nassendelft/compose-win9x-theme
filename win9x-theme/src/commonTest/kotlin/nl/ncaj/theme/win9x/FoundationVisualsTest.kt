@@ -32,9 +32,9 @@ class FoundationVisualsTest {
             onSelection = true,
             colorScheme = scheme,
         )
-        assertTrue(abs(onDarkSelection.luminance() - scheme.selection.luminance()) >= 0.25f)
+        assertTrue(abs(onDarkSelection.luminance() - scheme.highlight.luminance()) >= 0.25f)
 
-        val midGrayScheme = scheme.copy(selection = Color(0xFF808080))
+        val midGrayScheme = scheme.copy(highlight = Color(0xFF808080))
         assertEquals(
             midGrayScheme.highlightText,
             resolveFocusDashColor(Color.Unspecified, onSelection = true, colorScheme = midGrayScheme),

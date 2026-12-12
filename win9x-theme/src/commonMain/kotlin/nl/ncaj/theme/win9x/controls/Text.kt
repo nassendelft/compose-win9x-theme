@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.AnnotatedString
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.LocalContentEnabled
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Typography
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.formatMnemonicText
@@ -138,10 +140,12 @@ internal fun resolveTextStyle(
     typography: Typography,
     enabled: Boolean,
     selected: Boolean,
+    defaultTextColor: Color = Color.Unspecified,
 ): TextStyle = when {
     !enabled && selected -> typography.disabled.copy(shadow = null)
     !enabled -> typography.disabled
     selected -> typography.focused
+    defaultTextColor != Color.Unspecified -> typography.default.copy(color = defaultTextColor)
     else -> typography.default
 }
 
@@ -154,5 +158,6 @@ object TextDefaults {
         typography = Win9xTheme.typography,
         enabled = enabled,
         selected = selected,
+        defaultTextColor = LocalDefaultTextColor.current,
     )
 }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.DashedVerticalLine
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.horizontalResizePointerIcon
 import nl.ncaj.theme.win9x.sunkenBorder
@@ -235,7 +237,11 @@ fun DetailsListView(
                         }
                     }
                 }
-                ListContent(scope, columns, state)
+                CompositionLocalProvider(
+                    LocalDefaultTextColor provides Win9xTheme.colorScheme.windowText,
+                ) {
+                    ListContent(scope, columns, state)
+                }
             }
 
             if (state.isDragging) {

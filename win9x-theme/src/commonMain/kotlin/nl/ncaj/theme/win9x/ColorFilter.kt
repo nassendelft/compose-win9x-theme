@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.ColorFilter
 fun Win9xOverlayColorFilter(selected: Boolean): ColorFilter? {
     return if (!selected) null
     else ColorFilter.tint(
-        color = Win9xTheme.colorScheme.selection.copy(alpha = 0.5f),
+        color = Win9xTheme.colorScheme.highlight.copy(alpha = 0.5f),
         blendMode = BlendMode.SrcAtop,
     )
 }

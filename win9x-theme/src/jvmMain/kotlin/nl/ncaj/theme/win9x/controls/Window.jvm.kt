@@ -360,6 +360,7 @@ fun Window(
                     },
                     onResizeCancel = { cancelDrag() },
                 ),
+                isActive = isWindowActive,
                 menuBar = menuBar,
                 statusBar = statusBar,
                 statusBarMessage = statusBarMessage,

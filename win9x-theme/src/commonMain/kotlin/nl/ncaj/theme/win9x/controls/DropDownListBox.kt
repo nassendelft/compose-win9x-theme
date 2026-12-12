@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.onHover
@@ -172,12 +174,14 @@ internal fun DropDownPopupList(
             .border(BorderStroke(1.dp, Win9xTheme.colorScheme.windowFrame))
             .padding(1.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(scrollState),
-            content = content,
-        )
+        CompositionLocalProvider(LocalDefaultTextColor provides Win9xTheme.colorScheme.windowText) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(scrollState),
+                content = content,
+            )
+        }
         if (scrollState.maxValue in 1 until Int.MAX_VALUE) {
             VerticalScrollBar(
                 scrollState = scrollState,
@@ -357,17 +361,19 @@ fun DropDownListBox(
                 modifier = Modifier
                     .weight(1f)
                     .padding(1.dp)
-                    .background(if (showFieldSelection) colorScheme.selection else Color.Transparent)
+                    .background(if (showFieldSelection) colorScheme.highlight else Color.Transparent)
                     .drawFocusDash(focused = showFieldSelection, onSelection = true)
                     .padding(horizontal = 5.dp, vertical = 3.dp),
             ) {
-                Text(
-                    text = text,
-                    enabled = enabled,
-                    selected = showFieldSelection,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                CompositionLocalProvider(LocalDefaultTextColor provides colorScheme.windowText) {
+                    Text(
+                        text = text,
+                        enabled = enabled,
+                        selected = showFieldSelection,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Box(
                 modifier = Modifier

@@ -219,6 +219,7 @@ internal fun InWindowSecondaryWindowHost(
         ) {
             Window(
                 modifier = if (currentManualSize != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                isActive = isActive,
                 sizeGrip = sizeGripComposable,
                 fillContentHeight = currentManualSize != null,
                 minHeight = minHeight,

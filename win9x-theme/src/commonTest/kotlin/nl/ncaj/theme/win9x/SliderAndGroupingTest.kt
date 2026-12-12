@@ -98,13 +98,13 @@ class SliderAndGroupingTest {
 
         val idle = resolveSliderVisualState(enabled = true, isPressed = false, colorScheme = scheme)
         assertFalse(idle.ditherThumb)
-        assertEquals(scheme.windowFrame, idle.trackInnerStartTopColor)
-        assertEquals(scheme.windowFrame, idle.tickColor)
+        assertEquals(scheme.buttonDarkShadow, idle.trackInnerStartTopColor)
+        assertEquals(scheme.buttonDarkShadow, idle.tickColor)
         assertNull(idle.tickHighlightColor)
 
         val pressed = resolveSliderVisualState(enabled = true, isPressed = true, colorScheme = scheme)
         assertTrue(pressed.ditherThumb)
-        assertEquals(scheme.windowFrame, pressed.trackInnerStartTopColor)
+        assertEquals(scheme.buttonDarkShadow, pressed.trackInnerStartTopColor)
         assertNull(pressed.tickHighlightColor)
 
         val disabled = resolveSliderVisualState(enabled = false, isPressed = false, colorScheme = scheme)

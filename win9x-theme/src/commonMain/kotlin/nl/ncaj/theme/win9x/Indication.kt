@@ -51,7 +51,7 @@ private class FocusSelectionIndicationNode(
     private val colorScheme get() = currentValueOf(LocalColorScheme)
 
     override fun ContentDrawScope.draw() {
-        if (isFocused) drawRect(if (color == Color.Unspecified) colorScheme.selection else color, size = size)
+        if (isFocused) drawRect(if (color == Color.Unspecified) colorScheme.highlight else color, size = size)
         drawContent()
     }
 
@@ -76,12 +76,12 @@ internal fun resolveFocusDashColor(
     if (color != Color.Unspecified) return color
     if (!onSelection) return colorScheme.windowFrame
     val inverted = Color(
-        red = 1f - colorScheme.selection.red,
-        green = 1f - colorScheme.selection.green,
-        blue = 1f - colorScheme.selection.blue,
+        red = 1f - colorScheme.highlight.red,
+        green = 1f - colorScheme.highlight.green,
+        blue = 1f - colorScheme.highlight.blue,
         alpha = 1f,
     )
-    val contrast = abs(inverted.luminance() - colorScheme.selection.luminance())
+    val contrast = abs(inverted.luminance() - colorScheme.highlight.luminance())
     return if (contrast >= 0.25f) inverted else colorScheme.highlightText
 }
 
@@ -308,5 +308,5 @@ internal fun DrawScope.drawDashFocus(
 }
 
 fun Modifier.selectionBackground(enabled: Boolean = true) = composed {
-    then(if (enabled) Modifier.background(Win9xTheme.colorScheme.selection) else Modifier)
+    then(if (enabled) Modifier.background(Win9xTheme.colorScheme.highlight) else Modifier)
 }

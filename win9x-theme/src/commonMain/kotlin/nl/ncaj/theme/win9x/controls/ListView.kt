@@ -379,7 +379,7 @@ internal fun ListViewLabelText(
             value = editValue,
             onValueChange = { editValue = it },
             singleLine = true,
-            textStyle = Win9xTheme.typography.default,
+            textStyle = Win9xTheme.typography.default.copy(color = colorScheme.windowText),
             cursorBrush = SolidColor(colorScheme.windowText),
             modifier = modifier
                 .background(colorScheme.window)
@@ -415,10 +415,15 @@ internal fun ListViewLabelText(
 
     val labelBackground = when {
         !enabled || !selected -> Color.Transparent
-        viewFocused -> colorScheme.selection
+        viewFocused -> colorScheme.highlight
         else -> colorScheme.buttonFace
     }
     val useSelectedTextColor = enabled && selected && viewFocused
+    val defaultTextColor = if (enabled && selected && !viewFocused) {
+        colorScheme.buttonText
+    } else {
+        colorScheme.windowText
+    }
     val dashColor = resolveFocusDashColor(
         color = Color.Unspecified,
         onSelection = selected && viewFocused,
@@ -429,7 +434,12 @@ internal fun ListViewLabelText(
         text = label,
         enabled = enabled,
         selected = useSelectedTextColor,
-        style = TextDefaults.style(enabled = enabled, selected = useSelectedTextColor).copy(
+        style = resolveTextStyle(
+            typography = Win9xTheme.typography,
+            enabled = enabled,
+            selected = useSelectedTextColor,
+            defaultTextColor = defaultTextColor,
+        ).copy(
             textAlign = textAlign,
         ),
         maxLines = maxLines,

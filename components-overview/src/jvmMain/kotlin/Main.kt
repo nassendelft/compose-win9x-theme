@@ -16,6 +16,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.compose.resource.ico.IcoImage
 import nl.ncaj.theme.win9x.Overview
+import nl.ncaj.theme.win9x.Win9xColorSchemes
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
@@ -28,6 +29,7 @@ import nl.ncaj.theme.win9x.controls.MenuBar
 import nl.ncaj.theme.win9x.controls.MenuItemCheckBox
 import nl.ncaj.theme.win9x.controls.MenuItemDivider
 import nl.ncaj.theme.win9x.controls.MenuItemLabel
+import nl.ncaj.theme.win9x.controls.MenuItemOptionButton
 import nl.ncaj.theme.win9x.controls.MessageBox
 import nl.ncaj.theme.win9x.controls.MessageBoxButtons
 import nl.ncaj.theme.win9x.controls.MessageBoxIcon
@@ -43,7 +45,20 @@ import nl.ncaj.theme.win9x.controls.contextHelp
 import nl.ncaj.theme.win9x.controls.rememberContextHelpController
 
 fun main() = application {
-    Win9xTheme {
+    val schemes = remember {
+        listOf(
+            "Windows Standard (95)" to Win9xColorSchemes.windowsStandard(),
+            "Windows 98" to Win9xColorSchemes.windows98(),
+            "Desert" to Win9xColorSchemes.desert(),
+            "Rainy Day" to Win9xColorSchemes.rainyDay(),
+            "High Contrast Black" to Win9xColorSchemes.highContrastBlack(),
+            "High Contrast White" to Win9xColorSchemes.highContrastWhite(),
+            "High Contrast #1" to Win9xColorSchemes.highContrast1(),
+        )
+    }
+    var selectedSchemeIndex by remember { mutableIntStateOf(0) }
+
+    Win9xTheme(colorScheme = schemes[selectedSchemeIndex].second) {
         var resizable by remember { mutableStateOf(true) }
         var minimizable by remember { mutableStateOf(true) }
         var maximizable by remember { mutableStateOf(true) }
@@ -194,6 +209,19 @@ fun main() = application {
                             selected = state.selectedItem == "desktopWizard",
                             onClick = { showDesktopWizard = true },
                         )
+                    }
+
+                    menu(title = "Scheme", mnemonic = 'S') { state ->
+                        schemes.forEachIndexed { index, (name, _) ->
+                            val key = "scheme_$index"
+                            MenuItemOptionButton(
+                                label = name,
+                                modifier = Modifier.menuItem(key),
+                                selected = state.selectedItem == key,
+                                checked = selectedSchemeIndex == index,
+                                onCheckChanged = { if (it) selectedSchemeIndex = index },
+                            )
+                        }
                     }
 
                     menu(title = "Help", mnemonic = 'H') { state ->

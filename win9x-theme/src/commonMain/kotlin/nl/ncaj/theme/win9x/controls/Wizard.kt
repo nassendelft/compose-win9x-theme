@@ -438,7 +438,7 @@ fun DefaultWizardGraphic(
 ) {
     val activeCaption = Win9xTheme.colorScheme.activeCaption
     val highlight = Win9xTheme.colorScheme.buttonHighlight
-    val accent = Color(0xFF008080)
+    val accent = Win9xTheme.colorScheme.desktop
     val bandColor = if (stepIndex == 0) activeCaption else accent
 
     Canvas(
