@@ -120,7 +120,7 @@ internal actual fun SecondaryWindowHost(
     val minWindowSize = DpSize(minWidth, minHeight)
 
     fun syncOutlineToBounds(bounds: WindowBounds) {
-        dragOutline.show(bounds)
+        dragOutline.show(bounds, resizable = resizable)
     }
 
     fun applyBoundsToDialog(bounds: WindowBounds, updateSize: Boolean) {

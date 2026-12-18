@@ -272,7 +272,7 @@ fun DesktopWindow(
     var altPressedAlone by remember { mutableStateOf(false) }
     var keyboardMode by remember { mutableStateOf<DesktopWindowKeyboardMode?>(null) }
     var keyboardResizeEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
-    var keyboardInitialBounds by remember { mutableStateOf<WindowBounds?>(null) }
+    var outlineBounds by remember { mutableStateOf<WindowBounds?>(null) }
     var hoverEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
     var draggingEdge by remember { mutableStateOf<WindowResizeEdge?>(null) }
 
@@ -332,20 +332,20 @@ fun DesktopWindow(
         }
 
         fun startKeyboardMode(mode: DesktopWindowKeyboardMode) {
-            keyboardInitialBounds = currentBoundsState
+            outlineBounds = currentBoundsState
             keyboardResizeEdge = null
             keyboardMode = mode
         }
 
         fun cancelKeyboardMode() {
-            keyboardInitialBounds?.let { applyBounds(it) }
-            keyboardInitialBounds = null
+            outlineBounds = null
             keyboardResizeEdge = null
             keyboardMode = null
         }
 
         fun commitKeyboardMode() {
-            keyboardInitialBounds = null
+            outlineBounds?.let { applyBounds(it) }
+            outlineBounds = null
             keyboardResizeEdge = null
             keyboardMode = null
         }
@@ -379,15 +379,16 @@ fun DesktopWindow(
                     return true
                 }
                 val step = if (event.isCtrlPressed) 1.dp else 8.dp
+                val activeBounds = outlineBounds ?: currentBoundsState
                 if (activeKeyboardMode == DesktopWindowKeyboardMode.Move) {
                     val moved = when (event.key) {
-                        Key.DirectionLeft -> moveWindowBounds(currentBoundsState, -step, 0.dp)
-                        Key.DirectionRight -> moveWindowBounds(currentBoundsState, step, 0.dp)
-                        Key.DirectionUp -> moveWindowBounds(currentBoundsState, 0.dp, -step)
-                        Key.DirectionDown -> moveWindowBounds(currentBoundsState, 0.dp, step)
+                        Key.DirectionLeft -> moveWindowBounds(activeBounds, -step, 0.dp)
+                        Key.DirectionRight -> moveWindowBounds(activeBounds, step, 0.dp)
+                        Key.DirectionUp -> moveWindowBounds(activeBounds, 0.dp, -step)
+                        Key.DirectionDown -> moveWindowBounds(activeBounds, 0.dp, step)
                         else -> return false
                     }
-                    applyBounds(clampDesktopWindowMove(moved, currentContainerSize))
+                    outlineBounds = clampDesktopWindowMove(moved, currentContainerSize)
                     return true
                 } else {
                     val direction = when (event.key) {
@@ -407,19 +408,17 @@ fun DesktopWindow(
                         else -> 0.dp to 0.dp
                     }
                     val resized = resizeWindowBounds(
-                        initial = currentBoundsState,
+                        initial = activeBounds,
                         edge = targetEdge,
                         deltaX = dx,
                         deltaY = dy,
                         minSize = currentEffectiveMinSize,
                     )
-                    applyBounds(
-                        clampDesktopWindowResize(
-                            bounds = resized,
-                            edge = targetEdge,
-                            containerSize = currentContainerSize,
-                            minSize = currentEffectiveMinSize,
-                        )
+                    outlineBounds = clampDesktopWindowResize(
+                        bounds = resized,
+                        edge = targetEdge,
+                        containerSize = currentContainerSize,
+                        minSize = currentEffectiveMinSize,
                     )
                     return true
                 }
@@ -449,6 +448,7 @@ fun DesktopWindow(
                     onDragStart = {
                         gripStartBounds = currentBoundsState
                         gripTotalDelta = Offset.Zero
+                        outlineBounds = currentBoundsState
                     },
                     onDrag = { delta ->
                         val start = gripStartBounds ?: return@SizeGrip
@@ -462,20 +462,20 @@ fun DesktopWindow(
                                 minSize = currentEffectiveMinSize,
                             )
                         }
-                        applyBounds(
-                            clampDesktopWindowResize(
-                                bounds = resized,
-                                edge = WindowResizeEdge.SouthEast,
-                                containerSize = currentContainerSize,
-                                minSize = currentEffectiveMinSize,
-                            )
+                        outlineBounds = clampDesktopWindowResize(
+                            bounds = resized,
+                            edge = WindowResizeEdge.SouthEast,
+                            containerSize = currentContainerSize,
+                            minSize = currentEffectiveMinSize,
                         )
                     },
                     onDragEnd = {
+                        outlineBounds?.let { applyBounds(it) }
+                        outlineBounds = null
                         gripStartBounds = null
                     },
                     onDragCancel = {
-                        gripStartBounds?.let { applyBounds(it) }
+                        outlineBounds = null
                         gripStartBounds = null
                     },
                 )
@@ -528,12 +528,18 @@ fun DesktopWindow(
                         draggingEdge = edge
                         val start = currentBoundsState
                         var totalDrag = Offset.Zero
+                        var latestOutline = start
+                        var releasedCleanly = false
+                        outlineBounds = start
                         try {
                             val pointerId = down.id
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                                if (!change.pressed) break
+                                if (!change.pressed) {
+                                    releasedCleanly = true
+                                    break
+                                }
                                 val delta = change.positionChange()
                                 if (delta != Offset.Zero) {
                                     change.consume()
@@ -545,17 +551,20 @@ fun DesktopWindow(
                                         deltaY = totalDrag.y.toDp(),
                                         minSize = currentEffectiveMinSize,
                                     )
-                                    applyBounds(
-                                        clampDesktopWindowResize(
-                                            bounds = resized,
-                                            edge = edge,
-                                            containerSize = currentContainerSize,
-                                            minSize = currentEffectiveMinSize,
-                                        )
+                                    latestOutline = clampDesktopWindowResize(
+                                        bounds = resized,
+                                        edge = edge,
+                                        containerSize = currentContainerSize,
+                                        minSize = currentEffectiveMinSize,
                                     )
+                                    outlineBounds = latestOutline
                                 }
                             }
+                            if (releasedCleanly) {
+                                applyBounds(latestOutline)
+                            }
                         } finally {
+                            outlineBounds = null
                             draggingEdge = null
                         }
                     }
@@ -667,6 +676,7 @@ fun DesktopWindow(
                                                 if (state.isMaximized) return@detectDragGestures
                                                 startBounds = currentBoundsState
                                                 totalDrag = Offset.Zero
+                                                outlineBounds = currentBoundsState
                                             },
                                             onDrag = { change, dragAmount ->
                                                 val start = startBounds ?: return@detectDragGestures
@@ -678,18 +688,18 @@ fun DesktopWindow(
                                                     deltaX = totalDrag.x.toDp(),
                                                     deltaY = totalDrag.y.toDp(),
                                                 )
-                                                applyBounds(
-                                                    clampDesktopWindowMove(
-                                                        bounds = moved,
-                                                        containerSize = currentContainerSize,
-                                                    )
+                                                outlineBounds = clampDesktopWindowMove(
+                                                    bounds = moved,
+                                                    containerSize = currentContainerSize,
                                                 )
                                             },
                                             onDragEnd = {
+                                                outlineBounds?.let { applyBounds(it) }
+                                                outlineBounds = null
                                                 startBounds = null
                                             },
                                             onDragCancel = {
-                                                startBounds?.let { applyBounds(it) }
+                                                outlineBounds = null
                                                 startBounds = null
                                             },
                                         )
@@ -786,6 +796,13 @@ fun DesktopWindow(
                     }
                 },
                 content = content,
+            )
+        }
+
+        outlineBounds?.let { outline ->
+            WindowDragOutlineOverlay(
+                bounds = outline,
+                resizable = resizable,
             )
         }
     }

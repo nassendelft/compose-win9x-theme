@@ -1,5 +1,6 @@
 package nl.ncaj.theme.win9x
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,10 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -222,5 +226,146 @@ class DesktopWindowUiJvmTest {
         waitForIdle()
 
         assertEquals(1, bottomClicks, "Expected click on underlying DesktopWindow outside top window to succeed")
+    }
+
+    @Test
+    fun desktopWindowShowsCheckeredOutlineWhileDraggingAndResizingBeforeCommitting() = runComposeUiTest {
+        val state = DesktopWindowState(
+            initialSize = DpSize(320.dp, 220.dp),
+            initialPosition = DpOffset(200.dp, 200.dp),
+        )
+
+        setContent {
+            RestoreKeyboardInputModeOnDispose()
+            Win9xTheme {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF008080))
+                        .testTag("desktop"),
+                ) {
+                    DesktopWindow(
+                        title = "Outline Demo",
+                        onCloseRequested = {},
+                        state = state,
+                        modifier = Modifier.testTag("desktop-window"),
+                    ) {
+                        Text("Body", modifier = Modifier.align(Alignment.Center))
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        val initial = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+
+        // Press and move without releasing: window must stay stationary while checkered outline appears
+        onNodeWithText("Outline Demo").performMouseInput {
+            moveTo(center)
+            press()
+            moveBy(Offset(-120f, -100f))
+        }
+        waitForIdle()
+
+        val duringDrag = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+        assertEquals(initial, duringDrag, "Window itself should remain stationary until drag release")
+
+        // Check that the Win9x PATINVERT XOR halftone outline is rendered over the #008080 teal desktop:
+        // alternating 1dp pixels invert #008080 -> #FF7F7F (high red, ~0.5 green/blue), while the
+        // other half remain unchanged #008080 teal across the 4dp thick border.
+        val pixels = onNodeWithTag("desktop").captureToImage().toPixelMap()
+        var invertedTealCount = 0
+        var untouchedTealInsideBandCount = 0
+        for (y in 90..130) {
+            for (x in 70..190) {
+                val c = pixels[x, y]
+                val isInvertedTeal = (c.red > 0.90f) && (c.green in 0.40f..0.60f) && (c.blue in 0.40f..0.60f)
+                if (isInvertedTeal) {
+                    invertedTealCount++
+                    if (x + 1 < pixels.width) {
+                        val neighbor = pixels[x + 1, y]
+                        if ((neighbor.red < 0.05f) && (neighbor.green in 0.45f..0.55f) && (neighbor.blue in 0.45f..0.55f)) {
+                            untouchedTealInsideBandCount++
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(
+            (invertedTealCount >= 120) && (untouchedTealInsideBandCount >= 60),
+            "Expected Win9x XOR-inverted halftone outline over teal desktop " +
+                "(inverted=$invertedTealCount, alternatingTeal=$untouchedTealInsideBandCount)",
+        )
+
+        // Release: window commits to the dragged position
+        onNodeWithText("Outline Demo").performMouseInput {
+            release()
+        }
+        waitForIdle()
+
+        val afterRelease = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+        assertTrue(
+            (afterRelease.left < initial.left - 80.dp) && (afterRelease.top < initial.top - 60.dp),
+            "Expected window to commit to dragged position on release: initial=$initial after=$afterRelease",
+        )
+    }
+
+    @Test
+    fun nonResizableDesktopWindowUsesThinOneDpDragOutline() = runComposeUiTest {
+        val state = DesktopWindowState(
+            initialSize = DpSize(280.dp, 180.dp),
+            initialPosition = DpOffset(200.dp, 200.dp),
+        )
+
+        setContent {
+            RestoreKeyboardInputModeOnDispose()
+            Win9xTheme {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF008080))
+                        .testTag("desktop"),
+                ) {
+                    DesktopWindow(
+                        title = "Fixed Frame",
+                        onCloseRequested = {},
+                        state = state,
+                        resizable = false,
+                        modifier = Modifier.testTag("fixed-window"),
+                    ) {
+                        Text("Body", modifier = Modifier.align(Alignment.Center))
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+
+        onNodeWithText("Fixed Frame").performMouseInput {
+            moveTo(center)
+            press()
+            moveBy(Offset(-120f, -100f))
+        }
+        waitForIdle()
+
+        // Count how many distinct horizontal rows near the top edge (y in 90..120, x in 90..180)
+        // contain XOR-inverted teal pixels. A 1dp thin outline should only light up 1 row (at 1x density).
+        val pixels = onNodeWithTag("desktop").captureToImage().toPixelMap()
+        val litRows = (90..120).count { y ->
+            (90..180).any { x ->
+                val c = pixels[x, y]
+                (c.red > 0.90f) && (c.green in 0.40f..0.60f) && (c.blue in 0.40f..0.60f)
+            }
+        }
+        assertEquals(
+            1,
+            litRows,
+            "Expected 1px thin outline (SM_CXBORDER) on non-resizable window, but found $litRows lit rows",
+        )
+
+        onNodeWithText("Fixed Frame").performMouseInput {
+            release()
+        }
+        waitForIdle()
     }
 }

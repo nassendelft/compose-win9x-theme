@@ -123,7 +123,7 @@ fun Window(
     val minSize = DpSize(100.dp, barHeight + (Win9xTheme.borderWidthDp * 2) + 40.dp)
 
     fun syncOutlineToBounds(bounds: WindowBounds) {
-        dragOutline.show(bounds)
+        dragOutline.show(bounds, resizable = resizable)
     }
 
     fun applyBoundsToWindow(bounds: WindowBounds) {

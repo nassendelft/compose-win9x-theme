@@ -41,6 +41,7 @@ internal actual fun SecondaryWindowHost(
         minWidth = minWidth,
         maxWidth = maxWidth,
         minHeight = minHeight,
+        invertDragOutlineBackdrop = false,
         content = content,
     )
 }

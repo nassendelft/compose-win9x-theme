@@ -158,10 +158,13 @@ internal fun InWindowSecondaryWindowHost(
         dismissOnClickOutside = false,
         usePlatformDefaultWidth = false,
     ),
+    invertDragOutlineBackdrop: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var dragOffset by remember { mutableStateOf(IntOffset.Zero) }
     var dragRemainder by remember { mutableStateOf(Offset.Zero) }
+    var pendingDragOffset by remember { mutableStateOf<IntOffset?>(null) }
+    var pendingResizeSize by remember { mutableStateOf<DpSize?>(null) }
     var manualSize by remember { mutableStateOf<DpSize?>(null) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -171,6 +174,25 @@ internal fun InWindowSecondaryWindowHost(
     val density = LocalDensity.current
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
+
+    fun centeredTopLeft(
+        offset: IntOffset,
+        windowPx: IntSize,
+        viewportPx: IntSize,
+    ): IntOffset {
+        if (viewportPx.width <= 0 || viewportPx.height <= 0 || windowPx.width <= 0 || windowPx.height <= 0) {
+            return IntOffset.Zero
+        }
+        val clamped = clampCenteredDragOffset(offset, viewportPx, windowPx)
+        val availableX = (viewportPx.width - windowPx.width).coerceAtLeast(0)
+        val availableY = (viewportPx.height - windowPx.height).coerceAtLeast(0)
+        val baseX = (availableX / 2f).roundToInt()
+        val baseY = (availableY / 2f).roundToInt()
+        return IntOffset(
+            x = (baseX + clamped.x).coerceIn(0, availableX),
+            y = (baseY + clamped.y).coerceIn(0, availableY),
+        )
+    }
 
     val windowBody: @Composable () -> Unit = {
         val focusRequester = remember { FocusRequester() }
@@ -200,19 +222,54 @@ internal fun InWindowSecondaryWindowHost(
 
         val sizeGripComposable: (@Composable () -> Unit)? = if (resizable) {
             {
+                var resizeStartSize by remember { mutableStateOf<DpSize?>(null) }
+                var resizeTotalDelta by remember { mutableStateOf(Offset.Zero) }
                 SizeGrip(
                     modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
-                    onDrag = { delta ->
-                        with(density) {
-                            val current = manualSize ?: DpSize(
+                    onDragStart = {
+                        val start = with(density) {
+                            manualSize ?: DpSize(
                                 width = measuredSize.width.toDp(),
                                 height = measuredSize.height.toDp(),
                             )
-                            manualSize = DpSize(
-                                width = (current.width + delta.x.toDp()).coerceAtLeast(minWidth),
-                                height = (current.height + delta.y.toDp()).coerceAtLeast(minHeight),
+                        }
+                        resizeStartSize = start
+                        resizeTotalDelta = Offset.Zero
+                        pendingResizeSize = start
+                    },
+                    onDrag = { delta ->
+                        val start = resizeStartSize ?: return@SizeGrip
+                        resizeTotalDelta += delta
+                        with(density) {
+                            val maxW = if (containerSize.width > 0) containerSize.width.toDp() else Dp.Infinity
+                            val maxH = if (containerSize.height > 0) containerSize.height.toDp() else Dp.Infinity
+                            pendingResizeSize = DpSize(
+                                width = (start.width + resizeTotalDelta.x.toDp()).coerceIn(minWidth, maxW.coerceAtLeast(minWidth)),
+                                height = (start.height + resizeTotalDelta.y.toDp()).coerceIn(minHeight, maxH.coerceAtLeast(minHeight)),
                             )
                         }
+                    },
+                    onDragEnd = {
+                        pendingResizeSize?.let { nextSize ->
+                            val prevSize = resizeStartSize
+                            manualSize = nextSize
+                            if (prevSize != null) {
+                                with(density) {
+                                    val dw = (nextSize.width - prevSize.width).toPx()
+                                    val dh = (nextSize.height - prevSize.height).toPx()
+                                    dragOffset = IntOffset(
+                                        x = dragOffset.x + (dw / 2f).roundToInt(),
+                                        y = dragOffset.y + (dh / 2f).roundToInt(),
+                                    )
+                                }
+                            }
+                        }
+                        pendingResizeSize = null
+                        resizeStartSize = null
+                    },
+                    onDragCancel = {
+                        pendingResizeSize = null
+                        resizeStartSize = null
                     },
                 )
             }
@@ -302,23 +359,30 @@ internal fun InWindowSecondaryWindowHost(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .pointerInput(Unit) {
+                                        var startDragOffset = IntOffset.Zero
                                         detectDragGestures(
-                                            onDragEnd = { dragRemainder = Offset.Zero },
-                                            onDragCancel = { dragRemainder = Offset.Zero },
+                                            onDragStart = {
+                                                startDragOffset = dragOffset
+                                                dragRemainder = Offset.Zero
+                                                pendingDragOffset = dragOffset
+                                            },
+                                            onDragEnd = {
+                                                pendingDragOffset?.let { dragOffset = it }
+                                                pendingDragOffset = null
+                                                dragRemainder = Offset.Zero
+                                            },
+                                            onDragCancel = {
+                                                pendingDragOffset = null
+                                                dragRemainder = Offset.Zero
+                                            },
                                         ) { change, dragAmount ->
                                             change.consume()
-                                            val totalDelta = dragRemainder + dragAmount
-                                            val stepX = totalDelta.x.roundToInt()
-                                            val stepY = totalDelta.y.roundToInt()
-                                            dragRemainder = Offset(
-                                                x = totalDelta.x - stepX,
-                                                y = totalDelta.y - stepY,
-                                            )
+                                            dragRemainder += dragAmount
                                             val unclamped = IntOffset(
-                                                x = dragOffset.x + stepX,
-                                                y = dragOffset.y + stepY,
+                                                x = startDragOffset.x + dragRemainder.x.roundToInt(),
+                                                y = startDragOffset.y + dragRemainder.y.roundToInt(),
                                             )
-                                            dragOffset = clampCenteredDragOffset(
+                                            pendingDragOffset = clampCenteredDragOffset(
                                                 dragOffset = unclamped,
                                                 containerSize = containerSize,
                                                 windowSize = measuredSize,
@@ -399,6 +463,15 @@ internal fun InWindowSecondaryWindowHost(
         }
     }
 
+    val activeOutlineSizeDp: DpSize? = when {
+        pendingResizeSize != null -> pendingResizeSize
+        pendingDragOffset != null && measuredSize.width > 0 && measuredSize.height > 0 -> with(density) {
+            DpSize(measuredSize.width.toDp(), measuredSize.height.toDp())
+        }
+
+        else -> null
+    }
+
     if (modal) {
         Dialog(
             onDismissRequest = { if (closeEnabled) currentOnDismiss() },
@@ -418,6 +491,27 @@ internal fun InWindowSecondaryWindowHost(
                     },
             ) {
                 windowBody()
+
+                if (activeOutlineSizeDp != null && measuredSize.width > 0 && measuredSize.height > 0) {
+                    val outlineTopLeft = centeredTopLeft(
+                        offset = pendingDragOffset ?: dragOffset,
+                        windowPx = measuredSize,
+                        viewportPx = containerSize,
+                    )
+                    val outlineBounds = with(density) {
+                        WindowBounds(
+                            x = outlineTopLeft.x.toDp(),
+                            y = outlineTopLeft.y.toDp(),
+                            width = activeOutlineSizeDp.width,
+                            height = activeOutlineSizeDp.height,
+                        )
+                    }
+                    WindowDragOutlineOverlay(
+                        bounds = outlineBounds,
+                        resizable = resizable,
+                        invertBackdrop = invertDragOutlineBackdrop,
+                    )
+                }
             }
         }
     } else {
@@ -432,18 +526,10 @@ internal fun InWindowSecondaryWindowHost(
                     if (containerSize != windowSize) {
                         containerSize = windowSize
                     }
-                    val clampedOffset = clampCenteredDragOffset(
-                        dragOffset = dragOffset,
-                        containerSize = windowSize,
-                        windowSize = popupContentSize,
-                    )
-                    val availableX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-                    val availableY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                    val baseX = (availableX / 2f).roundToInt()
-                    val baseY = (availableY / 2f).roundToInt()
-                    return IntOffset(
-                        x = (baseX + clampedOffset.x).coerceIn(0, availableX),
-                        y = (baseY + clampedOffset.y).coerceIn(0, availableY),
+                    return centeredTopLeft(
+                        offset = dragOffset,
+                        windowPx = popupContentSize,
+                        viewportPx = windowSize,
                     )
                 }
             }
@@ -458,6 +544,39 @@ internal fun InWindowSecondaryWindowHost(
             ),
         ) {
             windowBody()
+        }
+
+        if (activeOutlineSizeDp != null && measuredSize.width > 0 && measuredSize.height > 0) {
+            val outlineOffset = pendingDragOffset ?: dragOffset
+            val outlinePositionProvider = remember(outlineOffset, measuredSize) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize,
+                    ): IntOffset = centeredTopLeft(
+                        offset = outlineOffset,
+                        windowPx = measuredSize,
+                        viewportPx = windowSize,
+                    )
+                }
+            }
+            Popup(
+                popupPositionProvider = outlinePositionProvider,
+                onDismissRequest = {},
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false,
+                ),
+            ) {
+                WindowDragOutlineBox(
+                    resizable = resizable,
+                    invertBackdrop = invertDragOutlineBackdrop,
+                    modifier = Modifier.size(activeOutlineSizeDp),
+                )
+            }
         }
     }
 }

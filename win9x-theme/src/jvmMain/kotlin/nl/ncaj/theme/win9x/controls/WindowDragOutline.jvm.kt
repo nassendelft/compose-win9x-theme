@@ -16,10 +16,14 @@ import kotlin.math.roundToInt
 /**
  * Displays a lightweight, transparent, shadowless Windows 9x checkered drag/resize outline
  * rectangle without spinning up a full Skia/Compose window.
+ *
+ * Uses 4px (`SM_CXSIZEFRAME`) for resizable (`WS_THICKFRAME`) windows and 1px (`SM_CXBORDER`)
+ * for non-resizable windows and dialogs.
  */
 internal class DragOutlineController {
     private var owner: AwtWindow? = null
     private var outlineWindow: DragOutlineOverlayWindow? = null
+    private var currentResizable: Boolean = true
 
     var currentBounds: WindowBounds? = null
         private set
@@ -29,13 +33,14 @@ internal class DragOutlineController {
         outlineWindow?.dispose()
         outlineWindow = null
         owner = window
-        currentBounds?.let(::show)
+        currentBounds?.let { show(it, resizable = currentResizable) }
     }
 
-    fun show(bounds: WindowBounds) {
+    fun show(bounds: WindowBounds, resizable: Boolean = true) {
         currentBounds = bounds
+        currentResizable = resizable
         val window = outlineWindow ?: DragOutlineOverlayWindow(owner).also { outlineWindow = it }
-        window.showBounds(bounds)
+        window.showBounds(bounds, resizable = resizable)
     }
 
     fun hide() {
@@ -73,18 +78,21 @@ private class DragOutlineOverlayWindow(
         }
     }
 
-    fun showBounds(bounds: WindowBounds) {
+    fun showBounds(bounds: WindowBounds, resizable: Boolean) {
         val x = bounds.x.value.roundToInt()
         val y = bounds.y.value.roundToInt()
         val width = bounds.width.value.roundToInt().coerceAtLeast(1)
         val height = bounds.height.value.roundToInt().coerceAtLeast(1)
+        val targetThickness = if (resizable) THICK_OUTLINE_PX else THIN_OUTLINE_PX
         val wasVisible = isVisible
         val sizeChanged = this.width != width || this.height != height
+        val thicknessChanged = canvas.outlineThicknessPx != targetThickness
+        canvas.outlineThicknessPx = targetThickness
         setBounds(x, y, width, height)
         if (!wasVisible) {
             isVisible = true
         }
-        if (!wasVisible || sizeChanged) {
+        if (!wasVisible || sizeChanged || thicknessChanged) {
             canvas.revalidate()
             canvas.repaint()
         }
@@ -98,6 +106,8 @@ private class DragOutlineOverlayWindow(
 }
 
 private class DragOutlineCanvas : JComponent() {
+    var outlineThicknessPx: Int = THICK_OUTLINE_PX
+
     init {
         isOpaque = false
         background = TRANSPARENT_COLOR
@@ -110,19 +120,23 @@ private class DragOutlineCanvas : JComponent() {
             g2.fillRect(0, 0, width, height)
             g2.composite = AlphaComposite.SrcOver
 
-            val thickness = OUTLINE_THICKNESS_PX
+            val thickness = outlineThicknessPx
                 .coerceAtMost(minOf(width, height) / 2)
                 .coerceAtLeast(1)
             g2.paint = CHECKER_PAINT
             // Top edge
             g2.fillRect(0, 0, width, thickness)
             // Bottom edge
-            g2.fillRect(0, height - thickness, width, thickness)
+            if (height > thickness) {
+                g2.fillRect(0, height - thickness, width, thickness)
+            }
             // Left and right edges
             val innerHeight = height - (thickness * 2)
             if (innerHeight > 0) {
                 g2.fillRect(0, thickness, thickness, innerHeight)
-                g2.fillRect(width - thickness, thickness, thickness, innerHeight)
+                if (width > thickness) {
+                    g2.fillRect(width - thickness, thickness, thickness, innerHeight)
+                }
             }
         } finally {
             g2.dispose()
@@ -130,7 +144,8 @@ private class DragOutlineCanvas : JComponent() {
     }
 }
 
-private const val OUTLINE_THICKNESS_PX = 4
+private const val THICK_OUTLINE_PX = 4
+private const val THIN_OUTLINE_PX = 1
 private val TRANSPARENT_COLOR = Color(0, 0, 0, 0)
 
 private val CHECKER_PAINT: TexturePaint by lazy {
