@@ -3,7 +3,8 @@ package nl.ncaj.theme.win9x.controls
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -442,15 +443,38 @@ fun SizeGrip(
 
     val dragModifier = if (onDrag != null) {
         Modifier.pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { currentOnDragStart.value?.invoke() },
-                onDragEnd = { currentOnDragEnd.value?.invoke() },
-                onDragCancel = { currentOnDragCancel.value?.invoke() },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    currentOnDrag.value?.invoke(dragAmount)
-                },
-            )
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = true)
+                down.consume()
+                val pointerId = down.id
+                currentOnDragStart.value?.invoke()
+                var releasedCleanly = false
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        val delta = change.position - change.previousPosition
+                        if (!change.pressed) {
+                            if (delta != Offset.Zero) {
+                                currentOnDrag.value?.invoke(delta)
+                            }
+                            change.consume()
+                            releasedCleanly = true
+                            break
+                        }
+                        if (delta != Offset.Zero) {
+                            change.consume()
+                            currentOnDrag.value?.invoke(delta)
+                        }
+                    }
+                } finally {
+                    if (releasedCleanly) {
+                        currentOnDragEnd.value?.invoke()
+                    } else {
+                        currentOnDragCancel.value?.invoke()
+                    }
+                }
+            }
         }
     } else {
         Modifier

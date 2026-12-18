@@ -31,7 +31,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -49,8 +48,8 @@ import nl.ncaj.theme.win9x.LocalMnemonicRegistry
 import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
+import nl.ncaj.theme.win9x.southEastResizePointerIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
-import java.awt.Cursor
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
@@ -412,7 +411,7 @@ internal actual fun SecondaryWindowHost(
                 var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
                 var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))),
+                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
                     onDragStart = {
                         gripStartBounds = startPointerResize()
                         gripTotalDelta = Offset.Zero

@@ -172,12 +172,15 @@ class WindowControlsTest {
 
         assertEquals(WindowResizeEdge.NorthWest, resolveResizeEdge(Offset(3f, 3f), size, handle, corner))
         assertEquals(WindowResizeEdge.NorthEast, resolveResizeEdge(Offset(395f, 3f), size, handle, corner))
+        assertEquals(WindowResizeEdge.NorthEast, resolveResizeEdge(Offset(398f, 9f), size, handle, corner))
         assertEquals(WindowResizeEdge.SouthWest, resolveResizeEdge(Offset(4f, 296f), size, handle, corner))
         assertEquals(WindowResizeEdge.SouthEast, resolveResizeEdge(Offset(395f, 295f), size, handle, corner))
         assertEquals(WindowResizeEdge.North, resolveResizeEdge(Offset(200f, 2f), size, handle, corner))
         assertEquals(WindowResizeEdge.South, resolveResizeEdge(Offset(200f, 297f), size, handle, corner))
         assertEquals(WindowResizeEdge.West, resolveResizeEdge(Offset(2f, 150f), size, handle, corner))
         assertEquals(WindowResizeEdge.East, resolveResizeEdge(Offset(398f, 150f), size, handle, corner))
+        // Interior point inside the corner arm box (e.g. over the close button or SizeGrip) is not a border hit
+        assertNull(resolveResizeEdge(Offset(392f, 8f), size, handle, corner))
         assertNull(resolveResizeEdge(Offset(200f, 150f), size, handle, corner))
         assertNull(resolveResizeEdge(Offset(-1f, 150f), size, handle, corner))
     }

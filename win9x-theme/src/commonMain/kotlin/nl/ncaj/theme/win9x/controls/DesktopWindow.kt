@@ -41,7 +41,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -116,21 +115,31 @@ internal fun resolveResizeEdge(
     handlePx: Float,
     cornerPx: Float,
 ): WindowResizeEdge? {
-    if (size.width <= 0 || size.height <= 0) return null
+    if ((size.width <= 0) || (size.height <= 0)) return null
     val widthPx = size.width.toFloat()
     val heightPx = size.height.toFloat()
-    if (position.x < 0f || position.y < 0f || position.x > widthPx || position.y > heightPx) {
+    if ((position.x < 0f) || (position.y < 0f) || (position.x > widthPx) || (position.y > heightPx)) {
         return null
     }
+    val onNorth = position.y <= handlePx
+    val onSouth = position.y >= heightPx - handlePx
+    val onWest = position.x <= handlePx
+    val onEast = position.x >= widthPx - handlePx
+    if (!onNorth && !onSouth && !onWest && !onEast) return null
+
+    val nearNorth = position.y <= cornerPx
+    val nearSouth = position.y >= heightPx - cornerPx
+    val nearWest = position.x <= cornerPx
+    val nearEast = position.x >= widthPx - cornerPx
     return when {
-        position.x < cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthWest
-        position.x > widthPx - cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthEast
-        position.x < cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthWest
-        position.x > widthPx - cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthEast
-        position.y < handlePx -> WindowResizeEdge.North
-        position.x > widthPx - handlePx -> WindowResizeEdge.East
-        position.y > heightPx - handlePx -> WindowResizeEdge.South
-        position.x < handlePx -> WindowResizeEdge.West
+        nearWest && nearNorth -> WindowResizeEdge.NorthWest
+        nearEast && nearNorth -> WindowResizeEdge.NorthEast
+        nearWest && nearSouth -> WindowResizeEdge.SouthWest
+        nearEast && nearSouth -> WindowResizeEdge.SouthEast
+        onNorth -> WindowResizeEdge.North
+        onEast -> WindowResizeEdge.East
+        onSouth -> WindowResizeEdge.South
+        onWest -> WindowResizeEdge.West
         else -> null
     }
 }
@@ -304,7 +313,17 @@ fun DesktopWindow(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (draggingEdge != null) {
+                    Modifier.pointerHoverIcon(resizePointerIcon(draggingEdge), overrideDescendants = true)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         val containerSize = DpSize(maxWidth, maxHeight)
         val currentBounds = resolveDesktopWindowBounds(
             state = state,
@@ -446,6 +465,7 @@ fun DesktopWindow(
                 SizeGrip(
                     modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
                     onDragStart = {
+                        draggingEdge = WindowResizeEdge.SouthEast
                         gripStartBounds = currentBoundsState
                         gripTotalDelta = Offset.Zero
                         outlineBounds = currentBoundsState
@@ -473,10 +493,12 @@ fun DesktopWindow(
                         outlineBounds?.let { applyBounds(it) }
                         outlineBounds = null
                         gripStartBounds = null
+                        draggingEdge = null
                     },
                     onDragCancel = {
                         outlineBounds = null
                         gripStartBounds = null
+                        draggingEdge = null
                     },
                 )
             }
@@ -485,7 +507,7 @@ fun DesktopWindow(
         }
 
         val handleSize = 5.dp
-        val cornerSize = 10.dp
+        val cornerSize = 16.dp
         val activeEdge = if (effectiveResizable) (draggingEdge ?: hoverEdge) else null
 
         val resizeModifier = if (effectiveResizable) {
@@ -520,7 +542,7 @@ fun DesktopWindow(
                     val handlePx = handleSize.toPx()
                     val cornerPx = cornerSize.toPx()
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = true)
                         if (!currentEffectiveResizable) return@awaitEachGesture
                         val edge = resolveResizeEdge(down.position, size, handlePx, cornerPx)
                             ?: return@awaitEachGesture
@@ -536,13 +558,8 @@ fun DesktopWindow(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                                if (!change.pressed) {
-                                    releasedCleanly = true
-                                    break
-                                }
-                                val delta = change.positionChange()
+                                val delta = change.position - change.previousPosition
                                 if (delta != Offset.Zero) {
-                                    change.consume()
                                     totalDrag += delta
                                     val resized = resizeWindowBounds(
                                         initial = start,
@@ -558,6 +575,14 @@ fun DesktopWindow(
                                         minSize = currentEffectiveMinSize,
                                     )
                                     outlineBounds = latestOutline
+                                }
+                                if (!change.pressed) {
+                                    change.consume()
+                                    releasedCleanly = true
+                                    break
+                                }
+                                if (delta != Offset.Zero) {
+                                    change.consume()
                                 }
                             }
                             if (releasedCleanly) {

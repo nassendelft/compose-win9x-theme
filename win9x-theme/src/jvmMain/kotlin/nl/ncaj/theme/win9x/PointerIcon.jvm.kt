@@ -1,56 +1,80 @@
 package nl.ncaj.theme.win9x
 
 import androidx.compose.ui.input.pointer.PointerIcon
-import java.awt.Color
 import java.awt.Cursor
-import java.awt.Font
 import java.awt.Point
-import java.awt.Polygon
 import java.awt.Toolkit
+import java.awt.image.BaseMultiResolutionImage
 import java.awt.image.BufferedImage
 
 internal actual fun horizontalResizePointerIcon(): PointerIcon =
-    PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))
+    PointerIcon(cachedHorizontalResizeCursor)
 
 internal actual fun verticalResizePointerIcon(): PointerIcon =
-    PointerIcon(Cursor(Cursor.N_RESIZE_CURSOR))
+    PointerIcon(cachedVerticalResizeCursor)
 
 internal actual fun southEastResizePointerIcon(): PointerIcon =
-    PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))
+    PointerIcon(cachedNorthWestSouthEastResizeCursor)
 
 internal actual fun northEastResizePointerIcon(): PointerIcon =
-    PointerIcon(Cursor(Cursor.NE_RESIZE_CURSOR))
+    PointerIcon(cachedNorthEastSouthWestResizeCursor)
 
-private val cachedHelpCursor: Cursor by lazy {
-    runCatching {
-        val image = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)
-        val g = image.createGraphics()
-        try {
-            // Classic Windows 9x white-filled, black-outlined arrow pointer at hotspot (0, 0).
-            val arrowX = intArrayOf(0, 0, 3, 6, 8, 5, 10)
-            val arrowY = intArrayOf(0, 14, 11, 16, 15, 10, 10)
-            val arrow = Polygon(arrowX, arrowY, arrowX.size)
-            g.color = Color.WHITE
-            g.fillPolygon(arrow)
-            g.color = Color.BLACK
-            g.drawPolygon(arrow)
+internal actual fun helpPointerIcon(): PointerIcon =
+    PointerIcon(cachedHelpCursor)
 
-            // Crisp bold "?" badge beside the pointer.
-            g.font = Font(Font.SANS_SERIF, Font.BOLD, 13)
-            g.color = Color.WHITE
-            g.drawString("?", 12, 14)
-            g.drawString("?", 14, 14)
-            g.drawString("?", 13, 13)
-            g.drawString("?", 13, 15)
-            g.color = Color.BLACK
-            g.drawString("?", 13, 14)
-        } finally {
-            g.dispose()
-        }
-        Toolkit.getDefaultToolkit().createCustomCursor(image, Point(0, 0), "Win9xHelp")
-    }.getOrElse {
-        Cursor(Cursor.HAND_CURSOR)
-    }
+private val cachedHorizontalResizeCursor: Cursor by lazy {
+    Win9xCursors.horizontalResize.toAwtCursor(Cursor.E_RESIZE_CURSOR)
 }
 
-internal actual fun helpPointerIcon(): PointerIcon = PointerIcon(cachedHelpCursor)
+private val cachedVerticalResizeCursor: Cursor by lazy {
+    Win9xCursors.verticalResize.toAwtCursor(Cursor.N_RESIZE_CURSOR)
+}
+
+private val cachedNorthWestSouthEastResizeCursor: Cursor by lazy {
+    Win9xCursors.northWestSouthEastResize.toAwtCursor(Cursor.SE_RESIZE_CURSOR)
+}
+
+private val cachedNorthEastSouthWestResizeCursor: Cursor by lazy {
+    Win9xCursors.northEastSouthWestResize.toAwtCursor(Cursor.NE_RESIZE_CURSOR)
+}
+
+private val cachedHelpCursor: Cursor by lazy {
+    Win9xCursors.help.toAwtCursor(Cursor.HAND_CURSOR)
+}
+
+private fun Win9xCursorBitmap.toAwtCursor(fallbackType: Int): Cursor = runCatching {
+    val toolkit = Toolkit.getDefaultToolkit()
+    val img1x = renderScaled(scale = 1)
+    val img2x = renderScaled(scale = 2)
+    val hotspot = Point(hotspotX, hotspotY)
+    runCatching {
+        toolkit.createCustomCursor(BaseMultiResolutionImage(img1x, img2x), hotspot, name)
+    }.getOrElse {
+        toolkit.createCustomCursor(img1x, hotspot, name)
+    }
+}.getOrElse {
+    Cursor(fallbackType)
+}
+
+private fun Win9xCursorBitmap.renderScaled(scale: Int): BufferedImage {
+    val image = BufferedImage(width * scale, height * scale, BufferedImage.TYPE_INT_ARGB)
+    rows.forEachIndexed { y, row ->
+        row.forEachIndexed { x, ch ->
+            val argb = when (ch) {
+                'B' -> 0xFF000000.toInt()
+                'W' -> 0xFFFFFFFF.toInt()
+                else -> 0
+            }
+            if (argb != 0) {
+                val baseX = x * scale
+                val baseY = y * scale
+                for (dy in 0 until scale) {
+                    for (dx in 0 until scale) {
+                        image.setRGB(baseX + dx, baseY + dy, argb)
+                    }
+                }
+            }
+        }
+    }
+    return image
+}

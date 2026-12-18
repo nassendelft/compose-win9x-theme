@@ -368,4 +368,90 @@ class DesktopWindowUiJvmTest {
         }
         waitForIdle()
     }
+
+    @Test
+    fun desktopWindowResizesWhenDraggingBottomRightSizeGrip() = runComposeUiTest {
+        val state = DesktopWindowState(
+            initialSize = DpSize(360.dp, 240.dp),
+            initialPosition = DpOffset(80.dp, 80.dp),
+        )
+
+        setContent {
+            RestoreKeyboardInputModeOnDispose()
+            Win9xTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DesktopWindow(
+                        title = "Grip Resize",
+                        onCloseRequested = {},
+                        state = state,
+                        statusBar = { segment(weight = 1f) { Text("Ready") } },
+                        modifier = Modifier.testTag("desktop-window"),
+                    ) {
+                        Text("Body")
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        val initial = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+
+        // Drag from 7px inside bottom-right corner (on SizeGrip) quickly to the right and down
+        onNodeWithTag("desktop-window").performMouseInput {
+            val gripPoint = Offset(right - 7f, bottom - 7f)
+            moveTo(gripPoint)
+            press()
+            moveBy(Offset(100f, 60f))
+            release()
+        }
+        waitForIdle()
+
+        val resized = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+        assertTrue(
+            (resized.width > initial.width + 70.dp) && (resized.height > initial.height + 40.dp),
+            "Expected bottom-right SizeGrip drag to resize window: initial=$initial resized=$resized",
+        )
+    }
+
+    @Test
+    fun desktopWindowResizesOnFastEdgeSwipe() = runComposeUiTest {
+        val state = DesktopWindowState(
+            initialSize = DpSize(360.dp, 240.dp),
+            initialPosition = DpOffset(80.dp, 80.dp),
+        )
+
+        setContent {
+            RestoreKeyboardInputModeOnDispose()
+            Win9xTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DesktopWindow(
+                        title = "Swipe Resize",
+                        onCloseRequested = {},
+                        state = state,
+                        modifier = Modifier.testTag("desktop-window"),
+                    ) {
+                        Text("Body")
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        val initial = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+
+        // Fast swipe on East border (single move + immediate release)
+        onNodeWithTag("desktop-window").performMouseInput {
+            moveTo(Offset(right - 2f, centerY))
+            press()
+            moveBy(Offset(90f, 0f))
+            release()
+        }
+        waitForIdle()
+
+        val resized = onNodeWithTag("desktop-window").getUnclippedBoundsInRoot()
+        assertTrue(
+            resized.width > initial.width + 70.dp,
+            "Expected fast East edge swipe to widen window: initial=$initial resized=$resized",
+        )
+    }
 }

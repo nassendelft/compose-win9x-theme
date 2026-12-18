@@ -29,7 +29,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -54,9 +53,10 @@ import nl.ncaj.theme.win9x.LocalMnemonicRegistry
 import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
+import nl.ncaj.theme.win9x.resizePointerIcon
+import nl.ncaj.theme.win9x.southEastResizePointerIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Color as AwtColor
-import java.awt.Cursor
 import java.awt.KeyboardFocusManager
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
@@ -297,7 +297,7 @@ fun Window(
                 var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
                 var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))),
+                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
                     onDragStart = {
                         gripStartBounds = startPointerResize()
                         gripTotalDelta = Offset.Zero
@@ -837,21 +837,10 @@ internal fun Modifier.windowResizeHandle(
     val currentResizeEnd by rememberUpdatedState(onResizeEnd)
     val currentResizeCancel by rememberUpdatedState(onResizeCancel)
 
-    val cornerSize = handleSize * 2
+    val cornerSize = (handleSize * 3).coerceAtLeast(14.dp)
     val activeEdge = draggingEdge ?: hoverEdge
-    val cursorType = when (activeEdge) {
-        WindowResizeEdge.North -> Cursor.N_RESIZE_CURSOR
-        WindowResizeEdge.East -> Cursor.E_RESIZE_CURSOR
-        WindowResizeEdge.South -> Cursor.S_RESIZE_CURSOR
-        WindowResizeEdge.West -> Cursor.W_RESIZE_CURSOR
-        WindowResizeEdge.NorthEast -> Cursor.NE_RESIZE_CURSOR
-        WindowResizeEdge.SouthEast -> Cursor.SE_RESIZE_CURSOR
-        WindowResizeEdge.SouthWest -> Cursor.SW_RESIZE_CURSOR
-        WindowResizeEdge.NorthWest -> Cursor.NW_RESIZE_CURSOR
-        null -> Cursor.DEFAULT_CURSOR
-    }
 
-    pointerHoverIcon(PointerIcon(Cursor(cursorType)))
+    pointerHoverIcon(resizePointerIcon(activeEdge))
         .onPointerEvent(PointerEventType.Exit) {
             if (draggingEdge == null) {
                 hoverEdge = null
@@ -860,22 +849,12 @@ internal fun Modifier.windowResizeHandle(
         .onPointerEvent(PointerEventType.Move) { event ->
             if (draggingEdge != null) return@onPointerEvent
             val position = event.changes.firstOrNull()?.position ?: return@onPointerEvent
-            val widthPx = size.width.toFloat()
-            val heightPx = size.height.toFloat()
-            val handlePx = handleSize.toPx()
-            val cornerPx = cornerSize.toPx()
-
-            hoverEdge = when {
-                position.x < cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthWest
-                position.x > widthPx - cornerPx && position.y < cornerPx -> WindowResizeEdge.NorthEast
-                position.x < cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthWest
-                position.x > widthPx - cornerPx && position.y > heightPx - cornerPx -> WindowResizeEdge.SouthEast
-                position.y < handlePx -> WindowResizeEdge.North
-                position.x > widthPx - handlePx -> WindowResizeEdge.East
-                position.y > heightPx - handlePx -> WindowResizeEdge.South
-                position.x < handlePx -> WindowResizeEdge.West
-                else -> null
-            }
+            hoverEdge = resolveResizeEdge(
+                position = position,
+                size = size,
+                handlePx = handleSize.toPx(),
+                cornerPx = cornerSize.toPx(),
+            )
         }
         .pointerInput(Unit) {
             var startBounds: WindowBounds? = null
