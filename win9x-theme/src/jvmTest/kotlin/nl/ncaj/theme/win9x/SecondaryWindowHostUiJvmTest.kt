@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -22,7 +23,9 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.controls.Button
 import nl.ncaj.theme.win9x.controls.InWindowSecondaryWindowHost
+import nl.ncaj.theme.win9x.controls.SizeGrip
 import nl.ncaj.theme.win9x.controls.Text
+import nl.ncaj.theme.win9x.controls.Window
 import nl.ncaj.theme.win9x.controls.WindowStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -165,5 +168,42 @@ class SecondaryWindowHostUiJvmTest {
         waitForIdle()
 
         assertEquals(1, actionClicks, "Expected Apply button click to fire after dragging palette")
+    }
+
+    @Test
+    fun windowSizeGripStaysAtBottomRightCornerWhenContentIsNarrowerThanWindow() = runComposeUiTest {
+        setContent {
+            Win9xTheme {
+                Window(
+                    title = "Colors",
+                    style = WindowStyle.Palette,
+                    modifier = Modifier
+                        .size(260.dp, 200.dp)
+                        .testTag("wide-palette"),
+                    sizeGrip = {
+                        SizeGrip(
+                            modifier = Modifier.testTag("palette-grip"),
+                        )
+                    },
+                ) {
+                    // Narrow content (much smaller than the 260x200 window)
+                    Box(modifier = Modifier.size(80.dp, 40.dp))
+                }
+            }
+        }
+
+        waitForIdle()
+        val windowBounds = onNodeWithTag("wide-palette").getUnclippedBoundsInRoot()
+        val gripBounds = onNodeWithTag("palette-grip").getUnclippedBoundsInRoot()
+
+        // Window chrome inset is 2.dp border + 1.dp sizing border + 2.dp padding = 5.dp.
+        assertTrue(
+            gripBounds.right >= windowBounds.right - 8.dp && gripBounds.right <= windowBounds.right,
+            "Expected grip right edge near window right edge: window=$windowBounds grip=$gripBounds",
+        )
+        assertTrue(
+            gripBounds.bottom >= windowBounds.bottom - 8.dp && gripBounds.bottom <= windowBounds.bottom,
+            "Expected grip bottom edge near window bottom edge: window=$windowBounds grip=$gripBounds",
+        )
     }
 }

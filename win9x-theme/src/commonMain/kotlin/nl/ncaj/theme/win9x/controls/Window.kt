@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -544,7 +546,7 @@ fun Window(
     val colorScheme = Win9xTheme.colorScheme
     val pointerScheme = Win9xTheme.pointerScheme
     val sizingBorderColor = if (isActive) colorScheme.activeBorder else colorScheme.inactiveBorder
-    Column(
+    Box(
         modifier = Modifier
             .win9xPointerHoverIcon(pointerScheme.arrow)
             .then(modifier)
@@ -553,39 +555,45 @@ fun Window(
             .padding(Win9xTheme.borderWidthDp)
             .border(Win9xTheme.singleBorderWidthDp, sizingBorderColor)
             .padding(2.dp)
-            .defaultMinSize(minHeight = minHeight)
+            .defaultMinSize(minHeight = minHeight),
     ) {
-        titleBar()
+        Column(
+            modifier = if (fillContentHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+        ) {
+            titleBar()
 
-        menuBar?.let { bar ->
-            Spacer(Modifier.height(1.dp))
-            bar()
-            Spacer(Modifier.height(1.dp))
-        }
+            menuBar?.let { bar ->
+                Spacer(Modifier.height(1.dp))
+                bar()
+                Spacer(Modifier.height(1.dp))
+            }
 
-        Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-        val contentBoxModifier = if (fillContentHeight) {
-            Modifier.weight(1f)
-        } else {
-            Modifier
-        }
-        Box(contentBoxModifier) {
-            content()
-            if (statusBar == null && sizeGrip != null) {
-                Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-                    sizeGrip()
-                }
+            val contentBoxModifier = if (fillContentHeight) {
+                Modifier.fillMaxWidth().weight(1f)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Box(
+                modifier = contentBoxModifier,
+                content = content,
+            )
+
+            statusBar?.let {
+                Spacer(modifier = Modifier.height(2.dp))
+                StatusBar(
+                    message = statusBarMessage,
+                    sizeGrip = sizeGrip,
+                    content = it,
+                )
             }
         }
 
-        statusBar?.let {
-            Spacer(modifier = Modifier.height(2.dp))
-            StatusBar(
-                message = statusBarMessage,
-                sizeGrip = sizeGrip,
-                content = it,
-            )
+        if (statusBar == null && sizeGrip != null) {
+            Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                sizeGrip()
+            }
         }
     }
 }
