@@ -55,6 +55,7 @@ import kotlinx.coroutines.delay
 import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.RegisterMnemonic
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.drawFocusDash
 import nl.ncaj.theme.win9x.popupBorder
 import nl.ncaj.theme.win9x.win9xBorder
@@ -375,6 +376,7 @@ fun TabHost(
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
                                     .background(Win9xTheme.colorScheme.infoBackground)
                                     .popupBorder()
                                     .padding(horizontal = 4.dp, vertical = 2.dp),

@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -46,8 +45,7 @@ import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.buttonNormalBorder
 import nl.ncaj.theme.win9x.checkeredBackground
-import nl.ncaj.theme.win9x.horizontalResizePointerIcon
-import nl.ncaj.theme.win9x.verticalResizePointerIcon
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import kotlin.math.roundToInt
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -218,10 +216,11 @@ fun SplitPane(
     val colorScheme = Win9xTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
     val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val pointerScheme = Win9xTheme.pointerScheme
     val resizeCursor = if (orientation == Orientation.Horizontal) {
-        horizontalResizePointerIcon()
+        pointerScheme.horizontalResize
     } else {
-        verticalResizePointerIcon()
+        pointerScheme.verticalResize
     }
 
     BoxWithConstraints(
@@ -292,7 +291,7 @@ fun SplitPane(
                         .align(splitBoxAlignment)
                         .background(colorScheme.buttonFace)
                         .buttonNormalBorder()
-                        .pointerHoverIcon(resizeCursor)
+                        .win9xPointerHoverIcon(resizeCursor)
                         .then(doubleClickModifier)
                         .draggable(
                             state = dragState,
@@ -310,7 +309,7 @@ fun SplitPane(
             val clampedFraction = state.splitFraction.coerceIn(0.05f, 0.95f)
             val splitBarModifier = Modifier
                 .background(colorScheme.buttonFace)
-                .pointerHoverIcon(resizeCursor)
+                .win9xPointerHoverIcon(resizeCursor)
                 .then(doubleClickModifier)
                 .draggable(
                     state = dragState,

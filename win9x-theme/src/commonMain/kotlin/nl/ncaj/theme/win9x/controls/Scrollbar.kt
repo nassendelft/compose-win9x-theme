@@ -33,10 +33,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -58,6 +56,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.checkeredBackground
 import nl.ncaj.theme.win9x.vector.ArrowDown
 import nl.ncaj.theme.win9x.vector.Icons
@@ -504,7 +503,7 @@ fun ScrollableHost(
                 Box(
                     Modifier
                         .background(Win9xTheme.colorScheme.buttonFace)
-                        .pointerHoverIcon(PointerIcon.Default),
+                        .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow),
                 )
             }
         },
@@ -699,7 +698,7 @@ private fun Scrollbar(
 
     Layout(
         modifier = modifier
-            .pointerHoverIcon(PointerIcon.Default)
+            .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
             .then(shaftBackgroundModifier)
             .drawBehind {
                 if (pressedShaftDirection != 0 && showThumb) {

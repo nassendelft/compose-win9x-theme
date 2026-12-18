@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.vector.Cross
 import nl.ncaj.theme.win9x.vector.Icons
 import nl.ncaj.theme.win9x.vector.Maximize
@@ -541,9 +542,12 @@ fun Window(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colorScheme = Win9xTheme.colorScheme
+    val pointerScheme = Win9xTheme.pointerScheme
     val sizingBorderColor = if (isActive) colorScheme.activeBorder else colorScheme.inactiveBorder
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .win9xPointerHoverIcon(pointerScheme.arrow)
+            .then(modifier)
             .background(colorScheme.buttonFace)
             .windowBorder()
             .padding(Win9xTheme.borderWidthDp)

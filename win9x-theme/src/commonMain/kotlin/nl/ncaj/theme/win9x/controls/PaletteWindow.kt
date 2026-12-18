@@ -30,7 +30,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -44,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.southEastResizePointerIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import kotlin.math.roundToInt
 
 /**
@@ -309,8 +308,9 @@ fun PaletteWindowFrame(
 
     val sizeGripComposable: (@Composable () -> Unit)? = if (resizable && onResizeBy != null) {
         {
+            val pointerScheme = Win9xTheme.pointerScheme
             SizeGrip(
-                modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
+                modifier = Modifier.win9xPointerHoverIcon(pointerScheme.northWestSouthEastResize),
                 onDrag = { delta -> currentOnResizeBy.value?.invoke(delta) },
             )
         }

@@ -39,7 +39,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
@@ -58,7 +57,7 @@ import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.resizePointerIcon
-import nl.ncaj.theme.win9x.southEastResizePointerIcon
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -313,14 +312,24 @@ fun DesktopWindow(
         }
     }
 
+    val pointerScheme = Win9xTheme.pointerScheme
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .then(
-                if (draggingEdge != null) {
-                    Modifier.pointerHoverIcon(resizePointerIcon(draggingEdge), overrideDescendants = true)
-                } else {
-                    Modifier
+                when {
+                    draggingEdge != null -> Modifier.win9xPointerHoverIcon(
+                        resizePointerIcon(draggingEdge, pointerScheme),
+                        overrideDescendants = true,
+                    )
+
+                    keyboardMode == DesktopWindowKeyboardMode.Move -> Modifier.win9xPointerHoverIcon(
+                        pointerScheme.move,
+                        overrideDescendants = true,
+                    )
+
+                    else -> Modifier
                 },
             ),
     ) {
@@ -463,7 +472,7 @@ fun DesktopWindow(
                 var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
                 var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
+                    modifier = Modifier.win9xPointerHoverIcon(pointerScheme.northWestSouthEastResize),
                     onDragStart = {
                         draggingEdge = WindowResizeEdge.SouthEast
                         gripStartBounds = currentBoundsState
@@ -512,7 +521,7 @@ fun DesktopWindow(
 
         val resizeModifier = if (effectiveResizable) {
             Modifier
-                .pointerHoverIcon(resizePointerIcon(activeEdge))
+                .win9xPointerHoverIcon(resizePointerIcon(activeEdge, pointerScheme))
                 .pointerInput(Unit) {
                     val handlePx = handleSize.toPx()
                     val cornerPx = cornerSize.toPx()

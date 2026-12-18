@@ -17,6 +17,7 @@ import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.compose.resource.ico.IcoImage
 import nl.ncaj.theme.win9x.Overview
 import nl.ncaj.theme.win9x.Win9xColorSchemes
+import nl.ncaj.theme.win9x.Win9xPointerSchemes
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
@@ -57,8 +58,23 @@ fun main() = application {
         )
     }
     var selectedSchemeIndex by remember { mutableIntStateOf(0) }
+    val pointerSchemes = remember {
+        listOf(
+            "Windows Standard" to Win9xPointerSchemes.windowsStandard(),
+            "Windows Standard (large)" to Win9xPointerSchemes.windowsStandardLarge(),
+            "Windows Black" to Win9xPointerSchemes.windowsBlack(),
+            "Windows Black (large)" to Win9xPointerSchemes.windowsBlackLarge(),
+            "3D-White" to Win9xPointerSchemes.threeDWhite(),
+            "3D-Bronze" to Win9xPointerSchemes.threeDBronze(),
+            "System Default" to Win9xPointerSchemes.system(),
+        )
+    }
+    var selectedPointerSchemeIndex by remember { mutableIntStateOf(0) }
 
-    Win9xTheme(colorScheme = schemes[selectedSchemeIndex].second) {
+    Win9xTheme(
+        colorScheme = schemes[selectedSchemeIndex].second,
+        pointerScheme = pointerSchemes[selectedPointerSchemeIndex].second,
+    ) {
         var resizable by remember { mutableStateOf(true) }
         var minimizable by remember { mutableStateOf(true) }
         var maximizable by remember { mutableStateOf(true) }
@@ -220,6 +236,19 @@ fun main() = application {
                                 selected = state.selectedItem == key,
                                 checked = selectedSchemeIndex == index,
                                 onCheckChanged = { if (it) selectedSchemeIndex = index },
+                            )
+                        }
+                    }
+
+                    menu(title = "Pointers", mnemonic = 'P') { state ->
+                        pointerSchemes.forEachIndexed { index, (name, _) ->
+                            val key = "pointer_$index"
+                            MenuItemOptionButton(
+                                label = name,
+                                modifier = Modifier.menuItem(key),
+                                selected = state.selectedItem == key,
+                                checked = selectedPointerSchemeIndex == index,
+                                onCheckChanged = { if (it) selectedPointerSchemeIndex = index },
                             )
                         }
                     }

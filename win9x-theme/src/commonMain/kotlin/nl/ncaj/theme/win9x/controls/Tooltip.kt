@@ -31,6 +31,7 @@ import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.popupBorder
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -304,7 +305,10 @@ fun TooltipBox(
                 popupPositionProvider = positionProvider,
                 properties = PopupProperties(focusable = false),
             ) {
-                Tooltip(text = activeText)
+                Tooltip(
+                    text = activeText,
+                    modifier = Modifier.win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow),
+                )
             }
         }
     }

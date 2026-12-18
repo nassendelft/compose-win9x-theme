@@ -1,45 +1,33 @@
 package nl.ncaj.theme.win9x
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.fromKeyword
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+
+private val customPointerCache = mutableMapOf<Pair<CursorBitmap, PointerFallback>, PointerIcon>()
+private val systemPointerCache = mutableMapOf<PointerFallback, PointerIcon>()
 
 @OptIn(ExperimentalComposeUiApi::class)
-private val cachedHorizontalResizePointerIcon: PointerIcon by lazy {
-    PointerIcon.fromKeyword(Win9xCursors.horizontalResize.toCssCursorValue("ew-resize"))
+internal actual fun createCustomPointerIcon(
+    bitmap: CursorBitmap,
+    fallback: PointerFallback,
+): PointerIcon = customPointerCache.getOrPut(bitmap to fallback) {
+    PointerIcon.fromKeyword(bitmap.toCssCursorValue(fallback.cssKeyword))
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private val cachedVerticalResizePointerIcon: PointerIcon by lazy {
-    PointerIcon.fromKeyword(Win9xCursors.verticalResize.toCssCursorValue("ns-resize"))
-}
+internal actual fun createSystemPointerIcon(fallback: PointerFallback): PointerIcon =
+    systemPointerCache.getOrPut(fallback) {
+        PointerIcon.fromKeyword(fallback.cssKeyword)
+    }
 
-@OptIn(ExperimentalComposeUiApi::class)
-private val cachedNorthWestSouthEastResizePointerIcon: PointerIcon by lazy {
-    PointerIcon.fromKeyword(Win9xCursors.northWestSouthEastResize.toCssCursorValue("nwse-resize"))
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-private val cachedNorthEastSouthWestResizePointerIcon: PointerIcon by lazy {
-    PointerIcon.fromKeyword(Win9xCursors.northEastSouthWestResize.toCssCursorValue("nesw-resize"))
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-private val cachedHelpPointerIcon: PointerIcon by lazy {
-    PointerIcon.fromKeyword(Win9xCursors.help.toCssCursorValue("help"))
-}
-
-internal actual fun horizontalResizePointerIcon(): PointerIcon =
-    cachedHorizontalResizePointerIcon
-
-internal actual fun verticalResizePointerIcon(): PointerIcon =
-    cachedVerticalResizePointerIcon
-
-internal actual fun southEastResizePointerIcon(): PointerIcon =
-    cachedNorthWestSouthEastResizePointerIcon
-
-internal actual fun northEastResizePointerIcon(): PointerIcon =
-    cachedNorthEastSouthWestResizePointerIcon
-
-internal actual fun helpPointerIcon(): PointerIcon =
-    cachedHelpPointerIcon
+@NonRestartableComposable
+@Composable
+actual fun Modifier.win9xPointerHoverIcon(
+    icon: PointerIcon,
+    overrideDescendants: Boolean,
+): Modifier = this.pointerHoverIcon(icon, overrideDescendants)

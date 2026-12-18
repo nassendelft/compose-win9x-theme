@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 
 @Composable
 internal actual fun DropDownPopup(
@@ -30,6 +32,7 @@ internal actual fun DropDownPopup(
     ) {
         Box(
             modifier = Modifier
+                .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
                 .width(widthDp)
                 .onPreviewKeyEvent(onPreviewKeyEvent),
         ) {

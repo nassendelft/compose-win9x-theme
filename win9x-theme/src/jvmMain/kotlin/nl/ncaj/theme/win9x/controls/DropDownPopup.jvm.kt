@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.Dimension
@@ -63,6 +65,7 @@ internal actual fun DropDownPopup(
         ) {
             Box(
                 modifier = Modifier
+                    .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
                     .width(widthDp)
                     .onPreviewKeyEvent(onPreviewKeyEvent),
             ) {
@@ -258,6 +261,7 @@ internal actual fun DropDownPopup(
     ) {
         Box(
             modifier = Modifier
+                .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
                 .fillMaxWidth()
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)
                 .onSizeChanged { measuredContentSize = it },

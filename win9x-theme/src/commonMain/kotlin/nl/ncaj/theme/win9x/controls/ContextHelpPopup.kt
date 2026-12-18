@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -52,9 +51,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.helpPointerIcon
 import nl.ncaj.theme.win9x.popupBorder
 import nl.ncaj.theme.win9x.win9xContextMenu
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import kotlin.math.roundToInt
 
 /**
@@ -193,8 +192,9 @@ fun ContextHelpScope(
 ) {
     var scopeCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    val pointerScheme = Win9xTheme.pointerScheme
     val cursorModifier = if (controller.isHelpModeActive) {
-        Modifier.pointerHoverIcon(helpPointerIcon(), overrideDescendants = true)
+        Modifier.win9xPointerHoverIcon(pointerScheme.help, overrideDescendants = true)
     } else {
         Modifier
     }
@@ -381,7 +381,9 @@ fun ContextHelpPopup(
         ContextHelpPopupCard(
             text = text,
             onDismissRequest = onDismissRequest,
-            modifier = modifier
+            modifier = Modifier
+                .win9xPointerHoverIcon(Win9xTheme.pointerScheme.arrow)
+                .then(modifier)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { event ->

@@ -60,6 +60,7 @@ fun Overview(
         @Composable { ExampleItem("PaletteWindow") { PaletteWindowExample() } },
         @Composable { ExampleItem("PropertySheet") { PropertySheetExample() } },
         @Composable { ExampleItem("Wizard & Help") { WizardAndContextHelpExample() } },
+        @Composable { ExampleItem("Mouse Pointers") { MousePointersExample() } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -1728,4 +1729,52 @@ private fun WizardAndContextHelpExample() {
         )
     }
 }
+
+@Composable
+private fun MousePointersExample() {
+    val pointers = Win9xTheme.pointerScheme
+    val entries = listOf(
+        "Normal" to pointers.arrow,
+        "Help" to pointers.help,
+        "Working" to pointers.appStarting,
+        "Busy" to pointers.wait,
+        "Crosshair" to pointers.crosshair,
+        "Text" to pointers.text,
+        "No" to pointers.no,
+        "Vertical" to pointers.verticalResize,
+        "Horizontal" to pointers.horizontalResize,
+        "Diag \\" to pointers.northWestSouthEastResize,
+        "Diag /" to pointers.northEastSouthWestResize,
+        "Move" to pointers.move,
+        "Up Arrow" to pointers.upArrow,
+        "Hand" to pointers.hand,
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text("Hover tiles (switch via Pointers menu):")
+        entries.chunked(2).forEach { rowEntries ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                rowEntries.forEach { (label, icon) ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .sunkenBorder()
+                            .background(Win9xTheme.colorScheme.window)
+                            .win9xPointerHoverIcon(icon)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+        }
+    }
+}
+
 

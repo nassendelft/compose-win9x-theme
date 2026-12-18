@@ -38,7 +38,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -60,7 +59,7 @@ import androidx.compose.ui.window.PopupProperties
 import nl.ncaj.theme.win9x.MnemonicScope
 import nl.ncaj.theme.win9x.Win9xMetrics
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.southEastResizePointerIcon
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import kotlin.math.roundToInt
 
@@ -224,8 +223,9 @@ internal fun InWindowSecondaryWindowHost(
             {
                 var resizeStartSize by remember { mutableStateOf<DpSize?>(null) }
                 var resizeTotalDelta by remember { mutableStateOf(Offset.Zero) }
+                val pointerScheme = Win9xTheme.pointerScheme
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
+                    modifier = Modifier.win9xPointerHoverIcon(pointerScheme.northWestSouthEastResize),
                     onDragStart = {
                         val start = with(density) {
                             manualSize ?: DpSize(

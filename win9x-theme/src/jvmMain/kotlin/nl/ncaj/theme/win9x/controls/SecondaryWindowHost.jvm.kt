@@ -31,7 +31,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -48,7 +47,7 @@ import nl.ncaj.theme.win9x.LocalMnemonicRegistry
 import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
-import nl.ncaj.theme.win9x.southEastResizePointerIcon
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
@@ -410,8 +409,9 @@ internal actual fun SecondaryWindowHost(
             {
                 var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
                 var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
+                val pointerScheme = Win9xTheme.pointerScheme
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
+                    modifier = Modifier.win9xPointerHoverIcon(pointerScheme.northWestSouthEastResize),
                     onDragStart = {
                         gripStartBounds = startPointerResize()
                         gripTotalDelta = Offset.Zero
@@ -459,7 +459,7 @@ internal actual fun SecondaryWindowHost(
             Window(
                 modifier = windowModifier.windowResizeHandle(
                     enabled = resizable,
-                    handleSize = 4.dp,
+                    handleSize = 5.dp,
                     minSize = minWindowSize,
                     isCancelled = { dragCancelled || dragMode != SecondaryDragMode.PointerResize },
                     onResizeStart = { startPointerResize() },

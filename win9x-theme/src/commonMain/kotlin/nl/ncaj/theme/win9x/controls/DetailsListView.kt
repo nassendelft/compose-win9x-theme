@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
@@ -50,9 +49,9 @@ import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.DashedVerticalLine
 import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.horizontalResizePointerIcon
 import nl.ncaj.theme.win9x.sunkenBorder
 import nl.ncaj.theme.win9x.win9xBorder
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 
 class DetailsListViewScope internal constructor() {
     internal val heading = mutableListOf<@Composable (column: Int) -> Unit>()
@@ -119,7 +118,7 @@ private fun ListHeading(
                 .width(4.dp)
                 .fillMaxHeight()
                 .align(Alignment.TopEnd)
-                .pointerHoverIcon(horizontalResizePointerIcon())
+                .win9xPointerHoverIcon(Win9xTheme.pointerScheme.horizontalResize)
                 .draggable(
                     state = rememberDraggableState(state::onDrag),
                     orientation = Orientation.Horizontal,

@@ -31,7 +31,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
@@ -54,7 +53,7 @@ import nl.ncaj.theme.win9x.MnemonicRegistry
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.resizePointerIcon
-import nl.ncaj.theme.win9x.southEastResizePointerIcon
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.Color as AwtColor
 import java.awt.KeyboardFocusManager
@@ -296,8 +295,9 @@ fun Window(
             {
                 var gripStartBounds by remember { mutableStateOf<WindowBounds?>(null) }
                 var gripTotalDelta by remember { mutableStateOf(Offset.Zero) }
+                val pointerScheme = Win9xTheme.pointerScheme
                 SizeGrip(
-                    modifier = Modifier.pointerHoverIcon(southEastResizePointerIcon()),
+                    modifier = Modifier.win9xPointerHoverIcon(pointerScheme.northWestSouthEastResize),
                     onDragStart = {
                         gripStartBounds = startPointerResize()
                         gripTotalDelta = Offset.Zero
@@ -345,7 +345,7 @@ fun Window(
             Window(
                 modifier = modifier.windowResizeHandle(
                     enabled = effectiveResizable,
-                    handleSize = 4.dp,
+                    handleSize = 5.dp,
                     minSize = minSize,
                     isCancelled = { dragCancelled || dragMode != WindowDragMode.PointerResize },
                     onResizeStart = { startPointerResize() },
@@ -837,16 +837,30 @@ internal fun Modifier.windowResizeHandle(
     val currentResizeEnd by rememberUpdatedState(onResizeEnd)
     val currentResizeCancel by rememberUpdatedState(onResizeCancel)
 
-    val cornerSize = (handleSize * 3).coerceAtLeast(14.dp)
+    val pointerScheme = Win9xTheme.pointerScheme
+    val cornerSize = (handleSize * 3).coerceAtLeast(16.dp)
     val activeEdge = draggingEdge ?: hoverEdge
 
-    pointerHoverIcon(resizePointerIcon(activeEdge))
-        .onPointerEvent(PointerEventType.Exit) {
+    win9xPointerHoverIcon(
+        icon = resizePointerIcon(activeEdge, pointerScheme),
+        overrideDescendants = draggingEdge != null,
+    )
+        .onPointerEvent(PointerEventType.Exit, pass = PointerEventPass.Initial) {
             if (draggingEdge == null) {
                 hoverEdge = null
             }
         }
-        .onPointerEvent(PointerEventType.Move) { event ->
+        .onPointerEvent(PointerEventType.Enter, pass = PointerEventPass.Initial) { event ->
+            if (draggingEdge != null) return@onPointerEvent
+            val position = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+            hoverEdge = resolveResizeEdge(
+                position = position,
+                size = size,
+                handlePx = handleSize.toPx(),
+                cornerPx = cornerSize.toPx(),
+            )
+        }
+        .onPointerEvent(PointerEventType.Move, pass = PointerEventPass.Initial) { event ->
             if (draggingEdge != null) return@onPointerEvent
             val position = event.changes.firstOrNull()?.position ?: return@onPointerEvent
             hoverEdge = resolveResizeEdge(

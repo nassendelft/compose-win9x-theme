@@ -454,6 +454,7 @@ internal fun Typography.updateTextStyleFrom(other: Typography) {
 fun Win9xTheme(
     colorScheme: ColorScheme = ColorScheme(),
     typography: Typography = defaultTypography(colorScheme),
+    pointerScheme: PointerScheme = Win9xPointerSchemes.windowsStandard(),
     content: @Composable () -> Unit
 ) {
     val rememberedColorScheme = remember {
@@ -468,9 +469,14 @@ fun Win9xTheme(
         typography.copy()
     }.apply { updateTextStyleFrom(typography) }
 
+    val rememberedPointerScheme = remember {
+        pointerScheme.copy()
+    }.apply { updatePointerSchemeFrom(pointerScheme) }
+
     CompositionLocalProvider(
         LocalColorScheme provides rememberedColorScheme,
         LocalTypography provides rememberedTypography,
+        LocalPointerScheme provides rememberedPointerScheme,
         LocalIndication provides FocusDashIndication(Dp.Unspecified),
         content = content
     )
@@ -487,6 +493,7 @@ internal fun defaultTypography(colorScheme: ColorScheme): Typography {
 
 internal val LocalColorScheme = staticCompositionLocalOf { ColorScheme() }
 internal val LocalTypography = staticCompositionLocalOf { Typography() }
+internal val LocalPointerScheme = staticCompositionLocalOf { Win9xPointerSchemes.windowsStandard() }
 
 /**
  * Optional surface-specific override for default enabled, unselected text color (for example,
@@ -511,6 +518,11 @@ object Win9xTheme {
     val typography: Typography
         @Composable
         get() = LocalTypography.current
+
+    val pointerScheme: PointerScheme
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPointerScheme.current
 
     val singleBorderWidthDp: Dp = 1.dp
 

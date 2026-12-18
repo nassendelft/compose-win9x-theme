@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.drawDashFocus
 import nl.ncaj.theme.win9x.resolveFocusDashColor
 import nl.ncaj.theme.win9x.sunkenBorder
@@ -409,6 +410,11 @@ internal fun ListViewLabelText(
                         else -> false
                     }
                 },
+            decorationBox = { innerTextField ->
+                Box(modifier = Modifier.win9xPointerHoverIcon(Win9xTheme.pointerScheme.text)) {
+                    innerTextField()
+                }
+            },
         )
         return
     }

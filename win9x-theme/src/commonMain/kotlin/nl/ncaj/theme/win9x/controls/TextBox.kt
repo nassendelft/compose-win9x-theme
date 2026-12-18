@@ -38,9 +38,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.readOnlyBorder
 import nl.ncaj.theme.win9x.sunkenBorder
 import nl.ncaj.theme.win9x.win9xContextMenu
@@ -409,7 +408,13 @@ private fun TextBoxDecorationBox(
     val verticalAdapter = verticalScrollState?.let { rememberScrollbarAdapter(it) }
     val horizontalAdapter = horizontalScrollState?.let { rememberScrollbarAdapter(it) }
 
-    Box(propagateMinConstraints = true) {
+    val pointerScheme = Win9xTheme.pointerScheme
+    val textPointer = if (visual.useDisabledText) pointerScheme.arrow else pointerScheme.text
+
+    Box(
+        modifier = Modifier.win9xPointerHoverIcon(textPointer),
+        propagateMinConstraints = true,
+    ) {
         if (hasScrollbars) {
             ScrollableHost(
                 modifier = Modifier
@@ -450,7 +455,7 @@ private fun TextBoxDecorationBox(
                     }
                     if (trailingCommandButton != null) {
                         Box(
-                            modifier = Modifier.pointerHoverIcon(PointerIcon.Default),
+                            modifier = Modifier.win9xPointerHoverIcon(pointerScheme.arrow),
                         ) {
                             trailingCommandButton()
                         }

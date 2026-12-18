@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
 import nl.ncaj.theme.win9x.selectionBackground
@@ -913,9 +914,12 @@ fun Menu(
         }
     }
 
+    val pointerScheme = Win9xTheme.pointerScheme
     CompositionLocalProvider(LocalMenuDismiss provides currentOnDismiss) {
         Layout(
-            modifier = modifier
+            modifier = Modifier
+                .win9xPointerHoverIcon(pointerScheme.arrow)
+                .then(modifier)
                 .then(
                     if (requestFocusOnAppear) {
                         Modifier
