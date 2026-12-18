@@ -26,4 +26,7 @@ gradlePlugin {
 dependencies {
     implementation(libs.kotlinpoet)
     compileOnly(libs.kotlin.gradle.plugin)
+    compileOnly(libs.compose.gradle.plugin)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(gradleTestKit())
 }

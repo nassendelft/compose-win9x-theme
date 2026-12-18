@@ -5,96 +5,77 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.browser.document
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import org.khronos.webgl.ArrayBuffer
-import org.khronos.webgl.Uint8Array
-import org.khronos.webgl.Uint8ClampedArray
-import org.khronos.webgl.get
-import org.w3c.dom.CanvasRenderingContext2D
-import org.w3c.dom.Document
-import org.w3c.dom.HTMLCanvasElement
-import org.w3c.files.FileReader
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 
-private fun Uint8Array.copyInto(inputOffset: Int, output: ByteArray, outputOffset: Int, length: Int) {
-    repeat(length) { index -> output[outputOffset + index] = this[inputOffset + index] }
-}
-
-private fun Uint8ClampedArray.copyInto(inputOffset: Int, output: ByteArray, outputOffset: Int, length: Int) {
-    repeat(length) { index -> output[outputOffset + index] = this[inputOffset + index] }
-}
-
-private fun Uint8Array.toByteArray() = ByteArray(length).also { copyInto(0, it, 0, length) }
-private fun Uint8ClampedArray.toByteArray() = ByteArray(length).also { copyInto(0, it, 0, length) }
-
-// below set operator is used because the one in org.khronos.webgl.set seems to cut off the signing bit
-// when using 'byte' values instead of Int
-@Suppress("UNUSED_PARAMETER")
-private fun setMethodImplForUint8ClampedArray(obj: Uint8ClampedArray, index: Int, value: Int) { js("obj[index] = value;") }
-private operator fun Uint8ClampedArray.set(index: Int, value: Int) =
-    setMethodImplForUint8ClampedArray(this, index, value)
-
-@OptIn(ExperimentalStdlibApi::class)
-private fun CanvasRenderingContext2D.createImageData(
-    pixels: IntArray, // in ARGB format
-    width: Int,
-    height: Int,
-) = createImageData(width.toDouble(), height.toDouble()).apply {
+internal actual fun IntArray.toImageBitmap(width: Int, height: Int): ImageBitmap {
+    val rgba = ByteArray(width * height * 4)
     for (i in 0 until (width * height)) {
-        val argb = pixels[i]
-        // data requires RGBA format
-        data[(i * 4) + 0] = (argb shr 16) and 0xFF // Red
-        data[(i * 4) + 1] = (argb shr 8) and 0xFF  // Green
-        data[(i * 4) + 2] = argb and 0xFF          // Blue
-        data[(i * 4) + 3] = (argb shr 24) and 0xFF // Alpha
+        val argb = this[i]
+        val base = i * 4
+        rgba[base] = ((argb ushr 16) and 0xFF).toByte()     // R
+        rgba[base + 1] = ((argb ushr 8) and 0xFF).toByte()  // G
+        rgba[base + 2] = (argb and 0xFF).toByte()           // B
+        rgba[base + 3] = ((argb ushr 24) and 0xFF).toByte() // A
+    }
+    val imageInfo = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+    val image = Image.makeRaster(imageInfo, rgba, width * 4)
+    return try {
+        image.toComposeImageBitmap()
+    } finally {
+        image.close()
     }
 }
 
-private fun Document.createHtmlCanvasElement(
-    width: Int,
-    height: Int
-) = (createElement("canvas") as HTMLCanvasElement).apply {
-    this.width = width
-    this.height = height
+internal actual fun decodePngToArgb(bytes: ByteArray): IntArray {
+    val image = Image.makeFromEncoded(bytes)
+    try {
+        val width = image.width
+        val height = image.height
+        val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+        val bitmap = Bitmap()
+        try {
+            check(bitmap.allocPixels(info)) { "Failed to allocate bitmap for PNG decoding" }
+            check(image.readPixels(bitmap)) { "Failed to read pixels from decoded PNG" }
+            val rgba = checkNotNull(bitmap.readPixels(info, width * 4, 0, 0)) {
+                "Failed to extract pixels from decoded PNG"
+            }
+            return IntArray(width * height) { i ->
+                val base = i * 4
+                val r = rgba[base].toInt() and 0xFF
+                val g = rgba[base + 1].toInt() and 0xFF
+                val b = rgba[base + 2].toInt() and 0xFF
+                val a = rgba[base + 3].toInt() and 0xFF
+                (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        } finally {
+            bitmap.close()
+        }
+    } finally {
+        image.close()
+    }
 }
 
-private fun HTMLCanvasElement.putImageData(
-    pixels: IntArray // in ARGB format
-) = (getContext("2d") as CanvasRenderingContext2D).apply {
-    putImageData(createImageData(pixels, width, height), 0.0, 0.0)
-}
-
-private enum class ImageType(val mimeType: String) { PNG("image/png"), JPEG("image/jpeg") }
-
-private suspend fun HTMLCanvasElement.toImage(
-    imageType: ImageType = ImageType.PNG,
-) = suspendCoroutine { continuation ->
-    toBlob({ blob ->
-        FileReader().apply {
-            onload = { continuation.resume(Uint8Array(result as ArrayBuffer).toByteArray()) }
-            onerror = { continuation.resumeWithException(RuntimeException("Failed to read canvas data")) }
-        }.readAsArrayBuffer(blob!!)
-    }, imageType.mimeType)
-}
-
-internal actual suspend fun IntArray.encodeToPng(
-    width: Int,
-    height: Int
-) = document.createHtmlCanvasElement(width, height)
-    .apply { putImageData(this@encodeToPng) }
-    .toImage()
-
+private val loaderScope = CoroutineScope(SupervisorJob())
 private val resourceCache = mutableMapOf<Any, Any>()
+private val inFlightLoads = mutableMapOf<Any, Deferred<Any>>()
 
 @Composable
-internal actual fun <T: Any> rememberResourceState(
+internal actual fun <T : Any> rememberResourceState(
     key1: Any,
     getDefault: () -> T,
-    block: suspend () -> T
+    block: suspend () -> T,
 ): State<T> {
     val scope = rememberCoroutineScope()
     return remember(key1) {
@@ -103,10 +84,18 @@ internal actual fun <T: Any> rememberResourceState(
         if (cached != null) return@remember mutableStateOf(cached)
 
         val mutableState = mutableStateOf(getDefault())
+        val deferred = inFlightLoads.getOrPut(key1) {
+            loaderScope.async {
+                try {
+                    block().also { resourceCache[key1] = it }
+                } finally {
+                    inFlightLoads -= key1
+                }
+            }
+        }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val resource = block()
-            resourceCache[key1] = resource
-            mutableState.value = resource
+            @Suppress("UNCHECKED_CAST")
+            mutableState.value = deferred.await() as T
         }
         mutableState
     }
