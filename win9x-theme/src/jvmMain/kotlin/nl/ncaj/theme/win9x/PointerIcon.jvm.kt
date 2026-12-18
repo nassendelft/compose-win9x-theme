@@ -18,6 +18,9 @@ internal actual fun verticalResizePointerIcon(): PointerIcon =
 internal actual fun southEastResizePointerIcon(): PointerIcon =
     PointerIcon(Cursor(Cursor.SE_RESIZE_CURSOR))
 
+internal actual fun northEastResizePointerIcon(): PointerIcon =
+    PointerIcon(Cursor(Cursor.NE_RESIZE_CURSOR))
+
 private val cachedHelpCursor: Cursor by lazy {
     runCatching {
         val image = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)

@@ -13,6 +13,7 @@ import nl.ncaj.theme.win9x.controls.MessageBoxResult
 import nl.ncaj.theme.win9x.controls.PaletteWindowState
 import nl.ncaj.theme.win9x.controls.WindowStyle
 import nl.ncaj.theme.win9x.controls.WindowSystemMenuAction
+import nl.ncaj.theme.win9x.controls.clampCenteredDragOffset
 import nl.ncaj.theme.win9x.controls.computeCenteredWindowPosition
 import nl.ncaj.theme.win9x.controls.findBestHelpTarget
 import nl.ncaj.theme.win9x.controls.formatPropertySheetTitle
@@ -301,5 +302,43 @@ class SecondaryWindowsTest {
         assertEquals(1, stepWizardIndex(0, +1, 3))
         assertEquals(2, stepWizardIndex(2, +1, 3))
         assertEquals(0, stepWizardIndex(0, +1, 0))
+    }
+
+    @Test
+    fun clampCenteredDragOffsetKeepsWindowInsideContainer() {
+        val container = IntSize(1280, 900)
+        val window = IntSize(280, 150)
+
+        assertEquals(
+            IntOffset(120, -80),
+            clampCenteredDragOffset(IntOffset(120, -80), container, window),
+        )
+        assertEquals(
+            IntOffset(-500, -375),
+            clampCenteredDragOffset(IntOffset(-900, -900), container, window),
+        )
+        assertEquals(
+            IntOffset(500, 375),
+            clampCenteredDragOffset(IntOffset(900, 900), container, window),
+        )
+        // Odd difference: available = (1001, 751), centered = (501, 376)
+        assertEquals(
+            IntOffset(-501, -376),
+            clampCenteredDragOffset(IntOffset(-900, -900), IntSize(1281, 901), window),
+        )
+        assertEquals(
+            IntOffset(500, 375),
+            clampCenteredDragOffset(IntOffset(900, 900), IntSize(1281, 901), window),
+        )
+        // Oversized window stays centered at zero offset
+        assertEquals(
+            IntOffset.Zero,
+            clampCenteredDragOffset(IntOffset(150, -90), IntSize(200, 100), window),
+        )
+        // Unmeasured container/window returns input unchanged
+        assertEquals(
+            IntOffset(42, -17),
+            clampCenteredDragOffset(IntOffset(42, -17), IntSize.Zero, window),
+        )
     }
 }

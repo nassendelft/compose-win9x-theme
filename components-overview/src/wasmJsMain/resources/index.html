@@ -2,11 +2,33 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Win9x theme for Jetpack Compose</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #008080;
+        }
+
+        #ComposeTarget {
+            width: 100%;
+            height: 100%;
+            line-height: 0;
+            overflow: hidden;
+        }
+
+        #ComposeTarget canvas {
+            display: block;
+        }
+    </style>
     <script type="application/javascript" src="win9xComponentsOverview.js"></script>
 </head>
-<body style="margin: 0">
-<div id="ComposeTarget" style="height: 100vh"></div>
+<body>
+<div id="ComposeTarget"></div>
 
 <div id="warning" style="display: none;">
     ⚠️ Please make sure that your runtime environment supports the latest version of Wasm GC and

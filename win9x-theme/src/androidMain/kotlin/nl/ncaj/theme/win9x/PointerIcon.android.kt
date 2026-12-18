@@ -8,4 +8,6 @@ internal actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.Defau
 
 internal actual fun southEastResizePointerIcon(): PointerIcon = PointerIcon.Default
 
+internal actual fun northEastResizePointerIcon(): PointerIcon = PointerIcon.Default
+
 internal actual fun helpPointerIcon(): PointerIcon = PointerIcon.Hand

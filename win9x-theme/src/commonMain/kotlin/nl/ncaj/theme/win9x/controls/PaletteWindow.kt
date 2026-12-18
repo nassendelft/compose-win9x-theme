@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -373,16 +375,21 @@ fun PaletteWindowFrame(
                             },
                         ),
                 ) {
-                    Text(
-                        text = title,
-                        style = captionStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
                         modifier = Modifier
-                            .padding(horizontal = 2.dp)
                             .weight(1f)
-                            .then(dragModifier),
-                    )
+                            .fillMaxHeight()
+                            .then(dragModifier)
+                            .padding(horizontal = 2.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = captionStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     WindowTitleBarButtons(
                         onCloseClick = onCloseRequest,
                         style = WindowStyle.Palette,

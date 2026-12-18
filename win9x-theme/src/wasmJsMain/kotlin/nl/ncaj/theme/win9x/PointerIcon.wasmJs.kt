@@ -1,11 +1,20 @@
 package nl.ncaj.theme.win9x
 
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.fromKeyword
 
-internal actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon.Default
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun horizontalResizePointerIcon(): PointerIcon = PointerIcon.fromKeyword("ew-resize")
 
-internal actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.Default
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun verticalResizePointerIcon(): PointerIcon = PointerIcon.fromKeyword("ns-resize")
 
-internal actual fun southEastResizePointerIcon(): PointerIcon = PointerIcon.Default
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun southEastResizePointerIcon(): PointerIcon = PointerIcon.fromKeyword("nwse-resize")
 
-internal actual fun helpPointerIcon(): PointerIcon = PointerIcon.Hand
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun northEastResizePointerIcon(): PointerIcon = PointerIcon.fromKeyword("nesw-resize")
+
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun helpPointerIcon(): PointerIcon = PointerIcon.fromKeyword("help")

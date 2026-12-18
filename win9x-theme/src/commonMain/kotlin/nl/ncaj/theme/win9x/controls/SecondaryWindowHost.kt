@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -21,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,6 +85,30 @@ internal fun computeCenteredWindowPosition(
 }
 
 /**
+ * Clamps a center-relative [dragOffset] so a window of [windowSize] centered within
+ * [containerSize] remains fully inside the container bounds.
+ */
+internal fun clampCenteredDragOffset(
+    dragOffset: IntOffset,
+    containerSize: IntSize,
+    windowSize: IntSize,
+): IntOffset {
+    if (containerSize.width <= 0 || containerSize.height <= 0 ||
+        windowSize.width <= 0 || windowSize.height <= 0
+    ) {
+        return dragOffset
+    }
+    val availableX = (containerSize.width - windowSize.width).coerceAtLeast(0)
+    val availableY = (containerSize.height - windowSize.height).coerceAtLeast(0)
+    val centeredX = (availableX / 2f).roundToInt()
+    val centeredY = (availableY / 2f).roundToInt()
+    return IntOffset(
+        x = dragOffset.x.coerceIn(-centeredX, availableX - centeredX),
+        y = dragOffset.y.coerceIn(-centeredY, availableY - centeredY),
+    )
+}
+
+/**
  * Platform-specific host for Windows 9x secondary windows ([DialogBox], [MessageBox],
  * [PaletteWindow], etc.).
  *
@@ -126,11 +153,18 @@ internal fun InWindowSecondaryWindowHost(
     minWidth: Dp = 240.dp,
     maxWidth: Dp = Win9xMetrics.secondaryWindowMaxWidth,
     minHeight: Dp = 80.dp,
+    dialogProperties: DialogProperties = DialogProperties(
+        dismissOnBackPress = closeEnabled,
+        dismissOnClickOutside = false,
+        usePlatformDefaultWidth = false,
+    ),
     content: @Composable BoxScope.() -> Unit,
 ) {
     var dragOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var dragRemainder by remember { mutableStateOf(Offset.Zero) }
     var manualSize by remember { mutableStateOf<DpSize?>(null) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var showWindowMenu by remember { mutableStateOf(false) }
     var windowMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     var titleBarHeightPx by remember { mutableIntStateOf(0) }
@@ -187,10 +221,18 @@ internal fun InWindowSecondaryWindowHost(
         }
 
         MnemonicScope(
-            modifier = modifier
+            modifier = Modifier
                 .then(if (modal) Modifier.offset { dragOffset } else Modifier)
+                .then(modifier)
                 .then(sizeModifier)
-                .onSizeChanged { measuredSize = it }
+                .onSizeChanged { newSize ->
+                    measuredSize = newSize
+                    dragOffset = clampCenteredDragOffset(
+                        dragOffset = dragOffset,
+                        containerSize = containerSize,
+                        windowSize = newSize,
+                    )
+                }
                 .onFocusChanged { state ->
                     if (state.hasFocus && !state.isFocused) {
                         allowFallbackFocus = false
@@ -254,24 +296,44 @@ internal fun InWindowSecondaryWindowHost(
                                     },
                                 ),
                         ) {
-                            Text(
-                                text = title,
-                                style = captionStyle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Box(
+                                contentAlignment = Alignment.CenterStart,
                                 modifier = Modifier
-                                    .padding(horizontal = 2.dp)
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .pointerInput(Unit) {
-                                        detectDragGestures { change, dragAmount ->
+                                        detectDragGestures(
+                                            onDragEnd = { dragRemainder = Offset.Zero },
+                                            onDragCancel = { dragRemainder = Offset.Zero },
+                                        ) { change, dragAmount ->
                                             change.consume()
-                                            dragOffset = IntOffset(
-                                                x = dragOffset.x + dragAmount.x.roundToInt(),
-                                                y = dragOffset.y + dragAmount.y.roundToInt(),
+                                            val totalDelta = dragRemainder + dragAmount
+                                            val stepX = totalDelta.x.roundToInt()
+                                            val stepY = totalDelta.y.roundToInt()
+                                            dragRemainder = Offset(
+                                                x = totalDelta.x - stepX,
+                                                y = totalDelta.y - stepY,
+                                            )
+                                            val unclamped = IntOffset(
+                                                x = dragOffset.x + stepX,
+                                                y = dragOffset.y + stepY,
+                                            )
+                                            dragOffset = clampCenteredDragOffset(
+                                                dragOffset = unclamped,
+                                                containerSize = containerSize,
+                                                windowSize = measuredSize,
                                             )
                                         }
-                                    },
-                            )
+                                    }
+                                    .padding(horizontal = 2.dp),
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = captionStyle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             WindowTitleBarButtons(
                                 onCloseClick = { if (closeEnabled) currentOnDismiss() },
                                 style = style,
@@ -340,13 +402,23 @@ internal fun InWindowSecondaryWindowHost(
     if (modal) {
         Dialog(
             onDismissRequest = { if (closeEnabled) currentOnDismiss() },
-            properties = DialogProperties(
-                dismissOnBackPress = closeEnabled,
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-            ),
+            properties = dialogProperties,
         ) {
-            windowBody()
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { newSize ->
+                        containerSize = newSize
+                        dragOffset = clampCenteredDragOffset(
+                            dragOffset = dragOffset,
+                            containerSize = newSize,
+                            windowSize = measuredSize,
+                        )
+                    },
+            ) {
+                windowBody()
+            }
         }
     } else {
         val popupPositionProvider = remember(dragOffset) {
@@ -357,13 +429,21 @@ internal fun InWindowSecondaryWindowHost(
                     layoutDirection: LayoutDirection,
                     popupContentSize: IntSize,
                 ): IntOffset {
-                    val baseX = (windowSize.width - popupContentSize.width) / 2
-                    val baseY = (windowSize.height - popupContentSize.height) / 2
-                    val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-                    val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+                    if (containerSize != windowSize) {
+                        containerSize = windowSize
+                    }
+                    val clampedOffset = clampCenteredDragOffset(
+                        dragOffset = dragOffset,
+                        containerSize = windowSize,
+                        windowSize = popupContentSize,
+                    )
+                    val availableX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+                    val availableY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+                    val baseX = (availableX / 2f).roundToInt()
+                    val baseY = (availableY / 2f).roundToInt()
                     return IntOffset(
-                        x = (baseX + dragOffset.x).coerceIn(0, maxX),
-                        y = (baseY + dragOffset.y).coerceIn(0, maxY),
+                        x = (baseX + clampedOffset.x).coerceIn(0, availableX),
+                        y = (baseY + clampedOffset.y).coerceIn(0, availableY),
                     )
                 }
             }
