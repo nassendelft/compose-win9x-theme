@@ -30,7 +30,6 @@ import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
-import java.awt.KeyboardFocusManager
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.Window
@@ -80,10 +79,7 @@ internal actual fun DropDownPopup(
     val currentOnPreviewKeyEvent by rememberUpdatedState(onPreviewKeyEvent)
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
-        providedWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
-            ?: Window.getWindows().firstOrNull { it.isShowing }
+        resolveOwnerAwtWindow(providedWindow)
     }
 
     var measuredContentSize by remember { mutableStateOf(IntSize.Zero) }

@@ -54,7 +54,6 @@ import nl.ncaj.theme.win9x.win9xContextMenu
 import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
-import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
@@ -95,10 +94,7 @@ internal actual fun SecondaryWindowHost(
 
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
-        providedWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
-            ?: AwtWindow.getWindows().firstOrNull { it.isShowing }
+        resolveOwnerAwtWindow(providedWindow)
     }
 
     var dragMode by remember { mutableStateOf<SecondaryDragMode?>(null) }

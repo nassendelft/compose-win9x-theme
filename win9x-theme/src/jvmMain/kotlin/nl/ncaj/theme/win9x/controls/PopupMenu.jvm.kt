@@ -29,7 +29,6 @@ import nl.ncaj.theme.win9x.clampPopupPosition
 import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
-import java.awt.KeyboardFocusManager
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.Window
@@ -81,10 +80,7 @@ actual fun PopupMenu(
     val currentMenu by rememberUpdatedState(menu)
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
-        providedWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
-            ?: KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
-            ?: Window.getWindows().firstOrNull { it.isShowing }
+        resolveOwnerAwtWindow(providedWindow)
     }
 
     var anchorInWindow by remember { mutableStateOf<IntOffset?>(null) }

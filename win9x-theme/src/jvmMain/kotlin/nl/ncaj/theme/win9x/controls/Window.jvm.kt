@@ -625,6 +625,53 @@ internal fun isWindowOrOwnedPopupFocused(
     ownerOf = { it.owner },
 )
 
+/**
+ * Resolves a stable non-popup owner window for a secondary dialog or popup.
+ *
+ * Transient `POPUP` windows (such as [PopupMenu] or [DropDownPopup]) are unwrapped to their nearest
+ * non-popup ancestor because disposing a popup owner in AWT cascades `dispose()` to all of its
+ * owned child windows, tearing down newly opened dialogs before they can be shown.
+ */
+internal fun <T : Any> resolveNonPopupOwnerWindow(
+    providedWindow: T?,
+    activeWindow: T?,
+    focusedWindow: T?,
+    showingWindows: Iterable<T>,
+    isPopup: (T) -> Boolean,
+    isDisplayable: (T) -> Boolean,
+    ownerOf: (T) -> T?,
+): T? {
+    fun unwrapPopup(candidate: T?, requireDisplayable: Boolean): T? {
+        var current = candidate
+        var depth = 0
+        while (current != null && depth++ < 64) {
+            if (!isPopup(current)) {
+                return current.takeIf { !requireDisplayable || isDisplayable(it) }
+            }
+            current = ownerOf(current)
+        }
+        return null
+    }
+
+    return unwrapPopup(providedWindow, requireDisplayable = false)
+        ?: unwrapPopup(activeWindow, requireDisplayable = true)
+        ?: unwrapPopup(focusedWindow, requireDisplayable = true)
+        ?: showingWindows.firstOrNull { !isPopup(it) && isDisplayable(it) }
+}
+
+internal fun resolveOwnerAwtWindow(providedWindow: AwtWindow?): AwtWindow? {
+    val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+    return resolveNonPopupOwnerWindow(
+        providedWindow = providedWindow,
+        activeWindow = focusManager.activeWindow,
+        focusedWindow = focusManager.focusedWindow,
+        showingWindows = AwtWindow.getWindows().asList().filter { it.isShowing },
+        isPopup = { it.type == AwtWindow.Type.POPUP },
+        isDisplayable = { it.isDisplayable },
+        ownerOf = { it.owner },
+    )
+}
+
 private fun resolveAwtWindowActive(window: AwtWindow): Boolean {
     val focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
         ?: window.takeIf { it.isFocused }
