@@ -55,7 +55,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.LocalMnemonicRegistry
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.MnemonicRegistry
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.resizePointerIcon
@@ -273,6 +275,16 @@ fun DesktopWindow(
     statusBarMessage: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val soundPlayer = LocalWin9xSoundPlayer.current
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
+    var wasMinimized by remember { mutableStateOf(state.isMinimized) }
+    LaunchedEffect(state.isMinimized) {
+        if (wasMinimized && !state.isMinimized) {
+            currentSoundPlayer(Win9xSoundEvent.RestoreUp)
+        }
+        wasMinimized = state.isMinimized
+    }
+
     if (state.isMinimized) return
 
     var showWindowMenu by remember { mutableStateOf(false) }
@@ -358,7 +370,18 @@ fun DesktopWindow(
             if (!state.isMaximized && state.position == null) {
                 state.position = DpOffset(currentBoundsState.x, currentBoundsState.y)
             }
-            state.isMaximized = !state.isMaximized
+            val nextMaximized = !state.isMaximized
+            state.isMaximized = nextMaximized
+            currentSoundPlayer(
+                if (nextMaximized) Win9xSoundEvent.Maximize else Win9xSoundEvent.RestoreDown,
+            )
+        }
+
+        fun minimizeWindow() {
+            if (!state.isMinimized) {
+                state.isMinimized = true
+                currentSoundPlayer(Win9xSoundEvent.Minimize)
+            }
         }
 
         fun startKeyboardMode(mode: DesktopWindowKeyboardMode) {
@@ -767,7 +790,7 @@ fun DesktopWindow(
                                 minimizable = effectiveMinimizable,
                                 maximizable = effectiveMaximizable,
                                 isMaximized = state.isMaximized,
-                                onMinimizeClick = { state.isMinimized = true },
+                                onMinimizeClick = ::minimizeWindow,
                                 onMaximizeOrRestoreClick = ::toggleMaximize,
                                 onHelpClick = onHelpRequested,
                             )
@@ -802,7 +825,10 @@ fun DesktopWindow(
                                                 showWindowMenu = false
                                                 when (item.action) {
                                                     WindowSystemMenuAction.Restore -> {
-                                                        state.isMaximized = false
+                                                        if (state.isMaximized) {
+                                                            state.isMaximized = false
+                                                            currentSoundPlayer(Win9xSoundEvent.RestoreDown)
+                                                        }
                                                     }
 
                                                     WindowSystemMenuAction.Move -> {
@@ -814,17 +840,20 @@ fun DesktopWindow(
                                                     }
 
                                                     WindowSystemMenuAction.Minimize -> {
-                                                        state.isMinimized = true
+                                                        minimizeWindow()
                                                     }
 
                                                     WindowSystemMenuAction.Maximize -> {
-                                                        if (!state.isMaximized && state.position == null) {
-                                                            state.position = DpOffset(
-                                                                currentBoundsState.x,
-                                                                currentBoundsState.y,
-                                                            )
+                                                        if (!state.isMaximized) {
+                                                            if (state.position == null) {
+                                                                state.position = DpOffset(
+                                                                    currentBoundsState.x,
+                                                                    currentBoundsState.y,
+                                                                )
+                                                            }
+                                                            state.isMaximized = true
+                                                            currentSoundPlayer(Win9xSoundEvent.Maximize)
                                                         }
-                                                        state.isMaximized = true
                                                     }
 
                                                     WindowSystemMenuAction.AlwaysOnTop -> Unit

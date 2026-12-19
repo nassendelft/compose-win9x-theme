@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -51,7 +52,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.theme.win9x.LocalMnemonicRegistry
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.MnemonicRegistry
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.resizePointerIcon
@@ -112,6 +115,33 @@ fun Window(
     var altPressedAlone by remember { mutableStateOf(false) }
     val menuBarHostController = remember { MenuBarHostController() }
     val mnemonicRegistry = remember { MnemonicRegistry() }
+    val soundPlayer = LocalWin9xSoundPlayer.current
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
+
+    var wasMinimized by remember { mutableStateOf(windowState.isMinimized) }
+    LaunchedEffect(windowState.isMinimized) {
+        if (wasMinimized && !windowState.isMinimized) {
+            currentSoundPlayer(Win9xSoundEvent.RestoreUp)
+        }
+        wasMinimized = windowState.isMinimized
+    }
+
+    fun toggleMaximizePlacement() {
+        if (windowState.placement == WindowPlacement.Maximized) {
+            windowState.placement = WindowPlacement.Floating
+            currentSoundPlayer(Win9xSoundEvent.RestoreDown)
+        } else {
+            windowState.placement = WindowPlacement.Maximized
+            currentSoundPlayer(Win9xSoundEvent.Maximize)
+        }
+    }
+
+    fun minimizeWindow() {
+        if (!windowState.isMinimized) {
+            windowState.isMinimized = true
+            currentSoundPlayer(Win9xSoundEvent.Minimize)
+        }
+    }
 
     val dragOutline = remember { DragOutlineController() }
     DisposableEffect(dragOutline) {
@@ -435,14 +465,7 @@ fun Window(
                                         maximizable = effectiveMaximizable,
                                         canDrag = windowState.placement != WindowPlacement.Maximized,
                                         isCancelled = { dragCancelled || dragMode != WindowDragMode.PointerMove },
-                                        onToggleMaximize = {
-                                            windowState.placement =
-                                                if (windowState.placement == WindowPlacement.Maximized) {
-                                                    WindowPlacement.Floating
-                                                } else {
-                                                    WindowPlacement.Maximized
-                                                }
-                                        },
+                                        onToggleMaximize = ::toggleMaximizePlacement,
                                         onMoveStart = { startPointerMove() },
                                         onMoveUpdate = { bounds -> syncOutlineToBounds(bounds) },
                                         onMoveEnd = { bounds ->
@@ -464,15 +487,8 @@ fun Window(
                                 minimizable = effectiveMinimizable,
                                 maximizable = effectiveMaximizable,
                                 isMaximized = windowState.placement == WindowPlacement.Maximized,
-                                onMinimizeClick = { windowState.isMinimized = true },
-                                onMaximizeOrRestoreClick = {
-                                    windowState.placement =
-                                        if (windowState.placement == WindowPlacement.Maximized) {
-                                            WindowPlacement.Floating
-                                        } else {
-                                            WindowPlacement.Maximized
-                                        }
-                                },
+                                onMinimizeClick = ::minimizeWindow,
+                                onMaximizeOrRestoreClick = ::toggleMaximizePlacement,
                                 onHelpClick = onHelpRequested,
                             )
                         }
@@ -519,7 +535,10 @@ fun Window(
                                                     showWindowMenu = false
                                                     when (item.action) {
                                                         WindowSystemMenuAction.Restore -> {
-                                                            windowState.placement = WindowPlacement.Floating
+                                                            if (windowState.placement == WindowPlacement.Maximized) {
+                                                                windowState.placement = WindowPlacement.Floating
+                                                                currentSoundPlayer(Win9xSoundEvent.RestoreDown)
+                                                            }
                                                         }
 
                                                         WindowSystemMenuAction.Move -> {
@@ -531,11 +550,14 @@ fun Window(
                                                         }
 
                                                         WindowSystemMenuAction.Minimize -> {
-                                                            windowState.isMinimized = true
+                                                            minimizeWindow()
                                                         }
 
                                                         WindowSystemMenuAction.Maximize -> {
-                                                            windowState.placement = WindowPlacement.Maximized
+                                                            if (windowState.placement != WindowPlacement.Maximized) {
+                                                                windowState.placement = WindowPlacement.Maximized
+                                                                currentSoundPlayer(Win9xSoundEvent.Maximize)
+                                                            }
                                                         }
 
                                                         WindowSystemMenuAction.AlwaysOnTop -> Unit

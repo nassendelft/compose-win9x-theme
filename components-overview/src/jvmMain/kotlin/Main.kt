@@ -21,6 +21,7 @@ import nl.ncaj.theme.win9x.MdiDemoMenuBar
 import nl.ncaj.theme.win9x.Overview
 import nl.ncaj.theme.win9x.Win9xColorSchemes
 import nl.ncaj.theme.win9x.Win9xPointerSchemes
+import nl.ncaj.theme.win9x.Win9xSoundSchemes
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.rememberDemoMdiState
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
@@ -74,10 +75,20 @@ fun main() = application {
         )
     }
     var selectedPointerSchemeIndex by remember { mutableIntStateOf(0) }
+    val soundSchemes = remember {
+        listOf(
+            "Windows Default" to Win9xSoundSchemes.windowsDefault(),
+            "Windows 98 (All Events)" to Win9xSoundSchemes.windows98Full(),
+            "System Beep" to Win9xSoundSchemes.systemBeep(),
+            "No Sounds" to Win9xSoundSchemes.none(),
+        )
+    }
+    var selectedSoundSchemeIndex by remember { mutableIntStateOf(0) }
 
     Win9xTheme(
         colorScheme = schemes[selectedSchemeIndex].second,
         pointerScheme = pointerSchemes[selectedPointerSchemeIndex].second,
+        soundScheme = soundSchemes[selectedSoundSchemeIndex].second,
     ) {
         var resizable by remember { mutableStateOf(true) }
         var minimizable by remember { mutableStateOf(true) }
@@ -260,6 +271,19 @@ fun main() = application {
                                 selected = state.selectedItem == key,
                                 checked = selectedPointerSchemeIndex == index,
                                 onCheckChanged = { if (it) selectedPointerSchemeIndex = index },
+                            )
+                        }
+                    }
+
+                    menu(title = "Sounds", mnemonic = 'o') { state ->
+                        soundSchemes.forEachIndexed { index, (name, _) ->
+                            val key = "sound_$index"
+                            MenuItemOptionButton(
+                                label = name,
+                                modifier = Modifier.menuItem(key),
+                                selected = state.selectedItem == key,
+                                checked = selectedSoundSchemeIndex == index,
+                                onCheckChanged = { if (it) selectedSoundSchemeIndex = index },
                             )
                         }
                     }

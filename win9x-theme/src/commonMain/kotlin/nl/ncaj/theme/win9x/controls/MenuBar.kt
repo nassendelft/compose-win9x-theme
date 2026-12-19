@@ -50,7 +50,9 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.LocalDefaultTextColor
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.RegisterMnemonic
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.keyToMnemonicChar
 import nl.ncaj.theme.win9x.onHover
@@ -415,6 +417,7 @@ fun MenuBar(
                     )
                 }
             }
+            val soundPlayer = LocalWin9xSoundPlayer.current
             if (maximizedChild != null) {
                 Spacer(Modifier.weight(1f))
                 MdiMenuBarMergedControls(
@@ -422,10 +425,12 @@ fun MenuBar(
                     onMinimize = {
                         mdiSystemMenuOpen = false
                         mdiState.minimize(maximizedChild.id)
+                        soundPlayer(Win9xSoundEvent.Minimize)
                     },
                     onRestore = {
                         mdiSystemMenuOpen = false
                         mdiState.restore(maximizedChild.id)
+                        soundPlayer(Win9xSoundEvent.RestoreDown)
                     },
                     onClose = {
                         mdiSystemMenuOpen = false
@@ -439,14 +444,24 @@ fun MenuBar(
         }
 
         if (mdiSystemMenuOpen && maximizedChild != null) {
+            val soundPlayer = LocalWin9xSoundPlayer.current
             Box {
                 MdiChildSystemPopupMenu(
                     child = maximizedChild,
                     offset = IntOffset.Zero,
                     onDismiss = { mdiSystemMenuOpen = false },
-                    onRestore = { mdiState.restore(maximizedChild.id) },
-                    onMinimize = { mdiState.minimize(maximizedChild.id) },
-                    onMaximize = { mdiState.maximize(maximizedChild.id) },
+                    onRestore = {
+                        mdiState.restore(maximizedChild.id)
+                        soundPlayer(Win9xSoundEvent.RestoreDown)
+                    },
+                    onMinimize = {
+                        mdiState.minimize(maximizedChild.id)
+                        soundPlayer(Win9xSoundEvent.Minimize)
+                    },
+                    onMaximize = {
+                        mdiState.maximize(maximizedChild.id)
+                        soundPlayer(Win9xSoundEvent.Maximize)
+                    },
                     onClose = {
                         if (maximizedChild.closeEnabled) {
                             onMdiChildClose?.invoke(maximizedChild.id) ?: mdiState.close(maximizedChild.id)

@@ -74,6 +74,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.ncaj.theme.win9x.LocalDefaultTextColor
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.keyToMnemonicChar
@@ -451,10 +453,12 @@ fun MenuItemLabel(
     val dismissMenu = LocalMenuDismiss.current
     val levelMetrics = LocalMenuLevelMetrics.current
     val density = LocalDensity.current
+    val soundPlayer = LocalWin9xSoundPlayer.current
     var registration by remember { mutableStateOf<MenuItemRegistrationHandle?>(null) }
 
     val currentOnClick by rememberUpdatedState(onClick)
     val currentDismiss by rememberUpdatedState(dismissMenu)
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
 
     val activate: () -> Unit = {
         if (enabled) {
@@ -466,6 +470,8 @@ fun MenuItemLabel(
                     cascadeMenuId = reg.cascadeMenuId,
                     selectFirstChild = false,
                 )
+            } else {
+                currentSoundPlayer(Win9xSoundEvent.MenuCommand)
             }
             currentOnClick()
             if (dismissOnClick && reg?.cascadeMenuId == null) {
@@ -1001,8 +1007,10 @@ fun Menu(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
+    val soundPlayer = LocalWin9xSoundPlayer.current
     val currentOnDismiss by rememberUpdatedState(onDismissRequested)
     val currentOnMenuBarNavigate by rememberUpdatedState(onMenuBarNavigate)
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
 
     state.coroutineScope = coroutineScope
     val rootScope = remember(state, content) { MenuScope(state = state, depth = 0, parentMenuKey = null) }
@@ -1010,6 +1018,19 @@ fun Menu(
     if (requestFocusOnAppear) {
         LaunchedEffect(focusRequester) {
             focusRequester.requestFocus()
+        }
+        LaunchedEffect(state) {
+            currentSoundPlayer(Win9xSoundEvent.MenuPopup)
+        }
+    }
+
+    var previousVisibleMenus by remember(state) { mutableStateOf(state.visibleMenus.toSet()) }
+    LaunchedEffect(state, state.visibleMenus.toList()) {
+        val currentVisible = state.visibleMenus.toSet()
+        val newlyOpened = currentVisible - previousVisibleMenus
+        previousVisibleMenus = currentVisible
+        if (newlyOpened.isNotEmpty()) {
+            currentSoundPlayer(Win9xSoundEvent.MenuPopup)
         }
     }
 

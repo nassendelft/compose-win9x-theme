@@ -455,7 +455,9 @@ fun Win9xTheme(
     colorScheme: ColorScheme = ColorScheme(),
     typography: Typography = defaultTypography(colorScheme),
     pointerScheme: PointerScheme = Win9xPointerSchemes.windowsStandard(),
-    content: @Composable () -> Unit
+    soundScheme: SoundScheme = Win9xSoundSchemes.windowsDefault(),
+    soundPlayer: ((Win9xSoundEvent) -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
     val rememberedColorScheme = remember {
         // Explicitly creating a new object here so we don't mutate the initial [colorScheme]
@@ -473,12 +475,26 @@ fun Win9xTheme(
         pointerScheme.copy()
     }.apply { updatePointerSchemeFrom(pointerScheme) }
 
+    val rememberedSoundScheme = remember {
+        soundScheme.copy()
+    }.apply { updateSoundSchemeFrom(soundScheme) }
+
+    val existingSoundPlayer = LocalWin9xSoundPlayer.current
+    val defaultPlatformSoundPlayer = rememberPlatformSoundPlayer(rememberedSoundScheme)
+    val resolvedSoundPlayer = when {
+        soundPlayer != null -> soundPlayer
+        existingSoundPlayer !== DefaultNoOpSoundPlayer -> existingSoundPlayer
+        else -> defaultPlatformSoundPlayer
+    }
+
     CompositionLocalProvider(
         LocalColorScheme provides rememberedColorScheme,
         LocalTypography provides rememberedTypography,
         LocalPointerScheme provides rememberedPointerScheme,
+        LocalSoundScheme provides rememberedSoundScheme,
+        LocalWin9xSoundPlayer provides resolvedSoundPlayer,
         LocalIndication provides FocusDashIndication(Dp.Unspecified),
-        content = content
+        content = content,
     )
 }
 
@@ -510,33 +526,6 @@ internal val LocalDefaultTextColor = compositionLocalOf { Color.Unspecified }
  */
 val LocalContentEnabled = compositionLocalOf { true }
 
-/**
- * Classic Windows 9x system sound cues that a host application may optionally play via
- * [LocalWin9xSoundPlayer] (for example, `Toolkit.getDefaultToolkit().beep()` or WAV playback).
- */
-enum class Win9xSoundEvent {
-    /** Generic system beep (e.g., invalid input or reaching a text box `maxLength`). */
-    DefaultBeep,
-
-    /** Information message box (`MB_ICONINFORMATION`). */
-    Information,
-
-    /** Exclamation / warning message box (`MB_ICONWARNING`). */
-    Warning,
-
-    /** Critical stop / error message box (`MB_ICONERROR`). */
-    Critical,
-
-    /** Blocked click outside an active modal dialog window. */
-    ModalBlocked,
-}
-
-/**
- * Optional callback for Windows 9x system sound cues. Defaults to a no-op so silent apps and
- * tests do not emit audio unless explicitly wired by the host.
- */
-val LocalWin9xSoundPlayer = staticCompositionLocalOf<(Win9xSoundEvent) -> Unit> { {} }
-
 object Win9xTheme {
     val colorScheme: ColorScheme
         @Composable
@@ -551,6 +540,11 @@ object Win9xTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalPointerScheme.current
+
+    val soundScheme: SoundScheme
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalSoundScheme.current
 
     val singleBorderWidthDp: Dp = 1.dp
 

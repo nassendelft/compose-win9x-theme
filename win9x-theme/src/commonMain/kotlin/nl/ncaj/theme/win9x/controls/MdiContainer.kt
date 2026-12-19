@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.resizePointerIcon
 import nl.ncaj.theme.win9x.sunkenBorder
@@ -473,6 +475,7 @@ fun MdiContainer(
                 }
             },
     ) {
+        val soundPlayer = LocalWin9xSoundPlayer.current
         val maximized = state.maximizedChild
         if (maximized != null) {
             Box(
@@ -491,8 +494,14 @@ fun MdiContainer(
                         isActive = isActive,
                         workspaceSize = state.workspaceSize,
                         onActivate = { state.activate(child.id) },
-                        onRestore = { state.restore(child.id) },
-                        onMaximize = { state.maximize(child.id) },
+                        onRestore = {
+                            state.restore(child.id)
+                            soundPlayer(Win9xSoundEvent.RestoreUp)
+                        },
+                        onMaximize = {
+                            state.maximize(child.id)
+                            soundPlayer(Win9xSoundEvent.Maximize)
+                        },
                         onClose = { currentOnClose(child.id) },
                         icon = childIcon?.let { provider -> { provider(child) } },
                     )
@@ -502,8 +511,14 @@ fun MdiContainer(
                         isActive = isActive,
                         workspaceSize = state.workspaceSize,
                         onActivate = { state.activate(child.id) },
-                        onMinimize = { state.minimize(child.id) },
-                        onMaximize = { state.maximize(child.id) },
+                        onMinimize = {
+                            state.minimize(child.id)
+                            soundPlayer(Win9xSoundEvent.Minimize)
+                        },
+                        onMaximize = {
+                            state.maximize(child.id)
+                            soundPlayer(Win9xSoundEvent.Maximize)
+                        },
                         onClose = { currentOnClose(child.id) },
                         icon = childIcon?.let { provider -> { provider(child) } },
                         content = { childContent(child) },
