@@ -88,6 +88,28 @@ internal actual fun SecondaryWindowHost(
     minHeight: Dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (GraphicsEnvironment.isHeadless()) {
+        InWindowSecondaryWindowHost(
+            title = title,
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            style = style,
+            modal = modal,
+            isActive = isActive,
+            closeEnabled = closeEnabled,
+            resizable = resizable,
+            alwaysOnTop = alwaysOnTop,
+            onAlwaysOnTopChange = onAlwaysOnTopChange,
+            onHelpRequested = onHelpRequested,
+            onKeyEvent = onKeyEvent,
+            minWidth = minWidth,
+            maxWidth = maxWidth,
+            minHeight = minHeight,
+            content = content,
+        )
+        return
+    }
+
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
     val currentCloseEnabled by rememberUpdatedState(closeEnabled)

@@ -60,12 +60,17 @@ class PointerIconJvmTest {
         val bronze = schemes[5]
         val system = schemes[6]
 
-        // System arrow uses DEFAULT_CURSOR while custom schemes use distinct cached custom Cursor instances
-        assertNotEquals(system.arrow, standard.arrow)
+        // Distinct custom schemes always map to distinct cached PointerIcon instances
         assertNotSame(standard.arrow, black.arrow)
         assertNotSame(standard.arrow, bronze.arrow)
-        assertNotEquals(standard.arrow.toString(), black.arrow.toString())
-        assertNotEquals(standard.arrow.toString(), bronze.arrow.toString())
+
+        // In headless environments Toolkit.createCustomCursor throws HeadlessException and falls
+        // back to predefined AWT cursors, so custom cursor names/types can only be asserted when headed.
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            assertNotEquals(system.arrow, standard.arrow)
+            assertNotEquals(standard.arrow.toString(), black.arrow.toString())
+            assertNotEquals(standard.arrow.toString(), bronze.arrow.toString())
+        }
     }
 
     @Test
@@ -93,7 +98,9 @@ class PointerIconJvmTest {
         assertSame(Win9xPointerSchemes.threeDBronze().text, observedText)
         assertNotSame(initialArrow, observedArrow)
         assertNotSame(initialText, observedText)
-        assertEquals(true, observedArrow.toString().contains("Win9x3DBronzeArrow"))
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            assertEquals(true, observedArrow.toString().contains("Win9x3DBronzeArrow"))
+        }
     }
 
     @Test
