@@ -217,6 +217,7 @@ fun ListBox(
     focusable: Boolean = true,
     content: @Composable ListBoxItemScope.(index: Int) -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val colorScheme = Win9xTheme.colorScheme
     val typeAheadMatcher = remember(state) { TypeAheadMatcher() }
     val clockStart = remember { TimeSource.Monotonic.markNow() }
@@ -248,18 +249,18 @@ fun ListBox(
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = DefaultListBoxMinHeight)
-            .background(if (enabled) colorScheme.window else colorScheme.buttonFace)
+            .background(if (effectiveEnabled) colorScheme.window else colorScheme.buttonFace)
             .sunkenBorder()
             .focusRequester(state.listFocusRequester)
             .onFocusChanged { focusState ->
                 state.isFocused = focusState.isFocused
-                if (focusState.isFocused && enabled) {
+                if (focusState.isFocused && effectiveEnabled) {
                     state.ensureActiveIndexOnFocus()
                 }
             }
-            .focusable(enabled = enabled && focusable, interactionSource = state.listInteractionSource)
+            .focusable(enabled = effectiveEnabled && focusable, interactionSource = state.listInteractionSource)
             .onKeyEvent { event ->
-                if (!enabled || event.type != KeyEventType.KeyDown || state.itemCount <= 0) {
+                if (!effectiveEnabled || event.type != KeyEventType.KeyDown || state.itemCount <= 0) {
                     return@onKeyEvent false
                 }
                 when (event.key) {
@@ -373,17 +374,17 @@ fun ListBox(
             },
     ) {
         CompositionLocalProvider(
-            LocalContentEnabled provides enabled,
+            LocalContentEnabled provides effectiveEnabled,
             LocalDefaultTextColor provides colorScheme.windowText,
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(2.dp)
-                    .verticalScroll(scrollState, enabled = enabled),
+                    .verticalScroll(scrollState, enabled = effectiveEnabled),
                 content = {
                     for (i in 0 until state.itemCount) {
-                        ListBoxItemScope(state, i, enabled, focusable, this).apply { content(i) }
+                        ListBoxItemScope(state, i, effectiveEnabled, focusable, this).apply { content(i) }
                     }
                 },
             )

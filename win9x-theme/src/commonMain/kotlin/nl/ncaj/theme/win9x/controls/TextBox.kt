@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -38,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -46,18 +49,29 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
+import nl.ncaj.theme.win9x.LocalContentEnabled
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.readOnlyBorder
 import nl.ncaj.theme.win9x.sunkenBorder
 import nl.ncaj.theme.win9x.win9xContextMenu
 import kotlin.math.max
+
+/**
+ * When `true` (provided automatically by [DialogBox] and [Wizard]), single-line [TextBox]
+ * controls select their entire contents when focused via keyboard traversal (e.g. `Tab`),
+ * matching classic Windows 9x dialog `EM_SETSEL(0, -1)` behavior.
+ */
+internal val LocalSelectAllTextOnFocus = compositionLocalOf { false }
 
 internal data class TextBoxVisualState(
     val backgroundColor: Color,
@@ -108,6 +122,43 @@ internal fun applyTextBoxInputLimit(
     }
     val reachedLimit = clamped.text.length >= maxLength && previousText.length < maxLength
     return clamped to reachedLimit
+}
+
+/**
+ * Applies classic overwrite-mode (`Insert`) replacement when [next] represents a pure character
+ * insertion at a collapsed caret in [previous], replacing up to the inserted character count
+ * without crossing a newline boundary.
+ */
+internal fun applyOverwriteEdit(
+    previous: TextFieldValue,
+    next: TextFieldValue,
+): TextFieldValue {
+    if (!previous.selection.collapsed || !next.selection.collapsed) return next
+    val cursor = previous.selection.start
+    if (cursor < 0 || cursor > previous.text.length) return next
+    val insertedCount = next.text.length - previous.text.length
+    if (insertedCount <= 0 || next.selection.start != cursor + insertedCount) return next
+
+    val prefix = previous.text.substring(0, cursor)
+    val suffix = previous.text.substring(cursor)
+    if (!next.text.startsWith(prefix) || !next.text.endsWith(suffix)) return next
+
+    val inserted = next.text.substring(cursor, cursor + insertedCount)
+    if (inserted.contains('\n') || inserted.contains('\r')) return next
+
+    var overwriteCount = 0
+    while (overwriteCount < insertedCount && overwriteCount < suffix.length) {
+        val ch = suffix[overwriteCount]
+        if (ch == '\n' || ch == '\r') break
+        overwriteCount++
+    }
+    if (overwriteCount == 0) return next
+
+    val updatedText = prefix + inserted + suffix.substring(overwriteCount)
+    return next.copy(
+        text = updatedText,
+        selection = TextRange(cursor + insertedCount),
+    )
 }
 
 internal fun editCopy(value: TextFieldValue): String? {
@@ -163,6 +214,76 @@ internal fun editPaste(
 internal fun editSelectAll(value: TextFieldValue): TextFieldValue =
     value.copy(selection = TextRange(0, value.text.length))
 
+/**
+ * Windows 9x password text box masking characters with [mask] (default `'*'`) and disabling
+ * Cut/Copy in both keyboard shortcuts and the context menu, matching `ES_PASSWORD`.
+ */
+@Composable
+fun PasswordTextBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    mask: Char = '*',
+    maxLength: Int? = null,
+    autoExit: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    selectAllOnFocus: Boolean = LocalSelectAllTextOnFocus.current,
+) {
+    val transformation = remember(mask) { PasswordVisualTransformation(mask) }
+    TextBox(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        maxLength = maxLength,
+        autoExit = autoExit,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+        visualTransformation = transformation,
+        interactionSource = interactionSource,
+        selectAllOnFocus = selectAllOnFocus,
+    )
+}
+
+@Composable
+fun PasswordTextBox(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    mask: Char = '*',
+    maxLength: Int? = null,
+    autoExit: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    selectAllOnFocus: Boolean = LocalSelectAllTextOnFocus.current,
+) {
+    val transformation = remember(mask) { PasswordVisualTransformation(mask) }
+    TextBox(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        maxLength = maxLength,
+        autoExit = autoExit,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = true,
+        visualTransformation = transformation,
+        interactionSource = interactionSource,
+        selectAllOnFocus = selectAllOnFocus,
+    )
+}
+
 @Composable
 fun TextBox(
     value: String,
@@ -185,6 +306,7 @@ fun TextBox(
     horizontalScrollState: ScrollState? = null,
     trailingCommandButton: (@Composable () -> Unit)? = null,
     acceptsTab: Boolean = false,
+    selectAllOnFocus: Boolean = singleLine && LocalSelectAllTextOnFocus.current,
 ) {
     var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = value)) }
     val currentValue = textFieldValueState.copy(
@@ -221,6 +343,7 @@ fun TextBox(
         horizontalScrollState = horizontalScrollState,
         trailingCommandButton = trailingCommandButton,
         acceptsTab = acceptsTab,
+        selectAllOnFocus = selectAllOnFocus,
     )
 }
 
@@ -247,13 +370,20 @@ fun TextBox(
     horizontalScrollState: ScrollState? = null,
     trailingCommandButton: (@Composable () -> Unit)? = null,
     acceptsTab: Boolean = false,
+    selectAllOnFocus: Boolean = singleLine && LocalSelectAllTextOnFocus.current,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
+    val isPassword = visualTransformation is PasswordVisualTransformation
     val colorScheme = Win9xTheme.colorScheme
-    val visual = resolveTextBoxVisualState(enabled = enabled, readOnly = readOnly, colorScheme = colorScheme)
+    val visual = resolveTextBoxVisualState(enabled = effectiveEnabled, readOnly = readOnly, colorScheme = colorScheme)
     val focusManager = LocalFocusManager.current
     val clipboardManager = LocalClipboardManager.current
+    val soundPlayer = LocalWin9xSoundPlayer.current
     val focusRequester = remember { FocusRequester() }
     var undoValue by remember { mutableStateOf<TextFieldValue?>(null) }
+    var overwriteMode by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
+    var pointerPressed by remember { mutableStateOf(false) }
 
     val selectionColors = remember(colorScheme.highlight) {
         TextSelectionColors(
@@ -262,8 +392,17 @@ fun TextBox(
         )
     }
 
-    fun applyEdit(next: TextFieldValue, recordUndo: Boolean = true) {
-        val (clamped, reachedLimit) = applyTextBoxInputLimit(value.text, next, maxLength)
+    fun applyEdit(next: TextFieldValue, recordUndo: Boolean = true, allowOverwrite: Boolean = false) {
+        val candidate = if (allowOverwrite && overwriteMode) {
+            applyOverwriteEdit(previous = value, next = next)
+        } else {
+            next
+        }
+        val exceededLimit = maxLength != null && maxLength >= 0 && candidate.text.length > maxLength
+        val (clamped, reachedLimit) = applyTextBoxInputLimit(value.text, candidate, maxLength)
+        if (exceededLimit) {
+            soundPlayer(Win9xSoundEvent.DefaultBeep)
+        }
         if (recordUndo && clamped.text != value.text) {
             undoValue = value
         }
@@ -273,12 +412,20 @@ fun TextBox(
         }
     }
 
+    fun performUndo(): Boolean {
+        if (readOnly) return false
+        val previous = undoValue ?: return false
+        undoValue = value
+        onValueChange(previous)
+        return true
+    }
+
     var menuOffset by remember { mutableStateOf<IntOffset?>(null) }
 
     CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
         BasicTextField(
             value = value,
-            onValueChange = { next -> applyEdit(next) },
+            onValueChange = { next -> applyEdit(next, allowOverwrite = true) },
             textStyle = if (visual.useDisabledText) {
                 Win9xTheme.typography.disabled
             } else {
@@ -286,24 +433,95 @@ fun TextBox(
             },
             modifier = modifier
                 .focusRequester(focusRequester)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            when (event.type) {
+                                PointerEventType.Press -> pointerPressed = true
+                                PointerEventType.Release -> pointerPressed = false
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+                .onFocusChanged { focusState ->
+                    if (!wasFocused && focusState.isFocused && selectAllOnFocus && !pointerPressed && value.text.isNotEmpty()) {
+                        onValueChange(editSelectAll(value))
+                    }
+                    wasFocused = focusState.isFocused
+                }
                 .onPreviewKeyEvent { event ->
-                    if (!acceptsTab &&
-                        event.type == KeyEventType.KeyDown &&
-                        event.key == Key.Tab &&
-                        !event.isCtrlPressed &&
-                        !event.isAltPressed &&
-                        !event.isMetaPressed
-                    ) {
-                        focusManager.moveFocus(
-                            if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next,
-                        )
-                        true
-                    } else {
-                        false
+                    if (event.type != KeyEventType.KeyDown || !effectiveEnabled) {
+                        return@onPreviewKeyEvent false
+                    }
+                    when {
+                        !acceptsTab &&
+                            event.key == Key.Tab &&
+                            !event.isCtrlPressed &&
+                            !event.isAltPressed &&
+                            !event.isMetaPressed -> {
+                            focusManager.moveFocus(
+                                if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next,
+                            )
+                            true
+                        }
+
+                        // Classic Win9x Undo: Ctrl+Z or Alt+Backspace
+                        !readOnly &&
+                            ((event.key == Key.Z && event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !event.isMetaPressed) ||
+                                (event.key == Key.Backspace && event.isAltPressed && !event.isCtrlPressed && !event.isShiftPressed && !event.isMetaPressed)) -> {
+                            performUndo()
+                        }
+
+                        // Block Cut/Copy on password fields
+                        isPassword &&
+                            (event.isCtrlPressed || event.isMetaPressed) &&
+                            (event.key == Key.C || event.key == Key.X) -> {
+                            true
+                        }
+
+                        // Classic CUA clipboard: Ctrl+Insert (Copy)
+                        event.key == Key.Insert && event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !event.isMetaPressed -> {
+                            if (!isPassword) {
+                                editCopy(value)?.let { copied ->
+                                    clipboardManager.setText(AnnotatedString(copied))
+                                }
+                            }
+                            true
+                        }
+
+                        // Classic CUA clipboard: Shift+Insert (Paste)
+                        !readOnly && event.key == Key.Insert && event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed -> {
+                            val clipText = clipboardManager.getText()?.text
+                            if (clipText != null) {
+                                applyEdit(editPaste(value, clipText, maxLength))
+                            }
+                            true
+                        }
+
+                        // Classic CUA clipboard: Shift+Delete (Cut)
+                        !readOnly && event.key == Key.Delete && event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed -> {
+                            if (!isPassword) {
+                                editCut(value)?.let { (updated, cutText) ->
+                                    clipboardManager.setText(AnnotatedString(cutText))
+                                    applyEdit(updated)
+                                }
+                            }
+                            true
+                        }
+
+                        // Overwrite mode toggle: Insert
+                        !readOnly && event.key == Key.Insert && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed && !event.isMetaPressed -> {
+                            overwriteMode = !overwriteMode
+                            true
+                        }
+
+                        else -> false
                     }
                 }
                 .then(
-                    if (enabled) {
+                    if (effectiveEnabled) {
                         Modifier.win9xContextMenu(
                             enabled = true,
                             pass = PointerEventPass.Initial,
@@ -323,7 +541,7 @@ fun TextBox(
                         }
                     }
                 ),
-            enabled = enabled,
+            enabled = effectiveEnabled,
             readOnly = readOnly,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -348,25 +566,24 @@ fun TextBox(
                                 offset = activeOffset,
                                 value = value,
                                 readOnly = readOnly,
+                                isPassword = isPassword,
                                 canUndo = undoValue != null,
                                 hasClipboardText = clipboardManager.hasText(),
                                 onDismissRequested = { menuOffset = null },
-                                onUndo = {
-                                    val previous = undoValue
-                                    if (previous != null) {
-                                        undoValue = value
-                                        onValueChange(previous)
-                                    }
-                                },
+                                onUndo = { performUndo() },
                                 onCut = {
-                                    editCut(value)?.let { (updated, cutText) ->
-                                        clipboardManager.setText(AnnotatedString(cutText))
-                                        applyEdit(updated)
+                                    if (!isPassword) {
+                                        editCut(value)?.let { (updated, cutText) ->
+                                            clipboardManager.setText(AnnotatedString(cutText))
+                                            applyEdit(updated)
+                                        }
                                     }
                                 },
                                 onCopy = {
-                                    editCopy(value)?.let { copied ->
-                                        clipboardManager.setText(AnnotatedString(copied))
+                                    if (!isPassword) {
+                                        editCopy(value)?.let { copied ->
+                                            clipboardManager.setText(AnnotatedString(copied))
+                                        }
                                     }
                                 },
                                 onPaste = {
@@ -507,6 +724,7 @@ private fun TextBoxContextMenu(
     offset: IntOffset,
     value: TextFieldValue,
     readOnly: Boolean,
+    isPassword: Boolean,
     canUndo: Boolean,
     hasClipboardText: Boolean,
     onDismissRequested: () -> Unit,
@@ -523,8 +741,8 @@ private fun TextBoxContextMenu(
         menu = { state ->
             val hasSelection = !value.selection.collapsed
             val undoEnabled = !readOnly && canUndo
-            val cutEnabled = !readOnly && hasSelection
-            val copyEnabled = hasSelection
+            val cutEnabled = !readOnly && !isPassword && hasSelection
+            val copyEnabled = !isPassword && hasSelection
             val pasteEnabled = !readOnly && hasClipboardText
             val deleteEnabled = !readOnly && hasSelection
             val allSelected = value.selection.min == 0 && value.selection.max == value.text.length

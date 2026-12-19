@@ -47,8 +47,10 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -64,6 +66,8 @@ import androidx.compose.ui.modifier.modifierLocalOf
 import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -88,6 +92,22 @@ internal const val CascadeHoverDelayMillis: Long = 400L
 internal val LocalMenuDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalMenuLevelMetrics = compositionLocalOf { MenuLevelMetrics() }
 internal val ModifierLocalMenuItemRegistration = modifierLocalOf<MenuItemRegistrationHandle?> { null }
+
+/**
+ * Shared viewport geometry provided by [PopupMenu] hosts so [Menu] can flip cascading submenus
+ * to the left when overflowing the right viewport edge and clamp them within vertical bounds
+ * without shifting the anchored root menu out from under the cursor.
+ */
+internal class MenuViewportContext(
+    viewportBounds: IntRect = IntRect.Zero,
+    rootOriginInViewport: IntOffset = IntOffset.Zero,
+) {
+    var viewportBounds by mutableStateOf(viewportBounds)
+    var rootOriginInViewport by mutableStateOf(rootOriginInViewport)
+    var rootOffsetInPopup by mutableStateOf(IntOffset.Zero)
+}
+
+internal val LocalMenuViewportContext = compositionLocalOf<MenuViewportContext?> { null }
 
 internal class MenuLevelMetrics {
     var maxShortcutWidthPx by mutableIntStateOf(0)
@@ -145,6 +165,8 @@ internal data class PlacedCascadeMenu(
 internal data class MenuLayoutResult(
     val totalWidth: Int,
     val totalHeight: Int,
+    val rootX: Int = 0,
+    val rootY: Int = 0,
     val placedSubmenus: List<PlacedCascadeMenu>,
 )
 
@@ -153,18 +175,55 @@ internal fun layoutCascadeMenus(
     rootHeight: Int,
     submenus: List<CascadeMenuPlacementInput>,
     overlapPx: Int,
+    viewportBounds: IntRect? = null,
+    rootOriginInViewport: IntOffset = IntOffset.Zero,
 ): MenuLayoutResult {
-    val placed = mutableListOf<PlacedCascadeMenu>()
+    val hasViewport = viewportBounds != null && viewportBounds.width > 0 && viewportBounds.height > 0
+    val rootOriginX = if (hasViewport) rootOriginInViewport.x else 0
+    val rootOriginY = if (hasViewport) rootOriginInViewport.y else 0
+    val placedInViewport = mutableListOf<PlacedCascadeMenu>()
     val byKey = mutableMapOf<Any, PlacedCascadeMenu>()
+    val dirByKey = mutableMapOf<Any, Int>()
 
     for (submenu in submenus.sortedBy { it.depth }) {
         val parent = submenu.parentKey?.let { byKey[it] }
-        val parentX = parent?.x ?: 0
-        val parentY = parent?.y ?: 0
+        val parentX = parent?.x ?: rootOriginX
+        val parentY = parent?.y ?: rootOriginY
         val parentWidth = parent?.width ?: rootWidth
+        val preferredDir = parent?.let { dirByKey[it.key] } ?: 1
 
-        val x = (parentX + parentWidth - overlapPx).coerceAtLeast(0)
-        val y = (parentY + submenu.anchorTopPx).coerceAtLeast(0)
+        val rightX = parentX + parentWidth - overlapPx
+        val leftX = parentX - submenu.width + overlapPx
+
+        val (x, chosenDir) = if (viewportBounds == null || !hasViewport) {
+            rightX.coerceAtLeast(0) to 1
+        } else {
+            val bounds = viewportBounds
+            val maxX = (bounds.right - submenu.width).coerceAtLeast(bounds.left)
+            if (preferredDir >= 0) {
+                when {
+                    rightX + submenu.width <= bounds.right -> rightX.coerceAtLeast(bounds.left) to 1
+                    leftX >= bounds.left -> leftX to -1
+                    else -> rightX.coerceIn(bounds.left, maxX) to -1
+                }
+            } else {
+                when {
+                    leftX >= bounds.left -> leftX to -1
+                    rightX + submenu.width <= bounds.right -> rightX to 1
+                    else -> leftX.coerceIn(bounds.left, maxX) to 1
+                }
+            }
+        }
+
+        val rawY = parentY + submenu.anchorTopPx
+        val y = if (viewportBounds == null || !hasViewport) {
+            rawY.coerceAtLeast(0)
+        } else {
+            val bounds = viewportBounds
+            val maxY = (bounds.bottom - submenu.height).coerceAtLeast(bounds.top)
+            rawY.coerceIn(bounds.top, maxY)
+        }
+
         val entry = PlacedCascadeMenu(
             key = submenu.key,
             x = x,
@@ -172,16 +231,43 @@ internal fun layoutCascadeMenus(
             width = submenu.width,
             height = submenu.height,
         )
-        placed.add(entry)
+        placedInViewport.add(entry)
         byKey[submenu.key] = entry
+        dirByKey[submenu.key] = chosenDir
     }
 
-    val totalWidth = placed.fold(rootWidth) { acc, item -> max(acc, item.x + item.width) }
-    val totalHeight = placed.fold(rootHeight) { acc, item -> max(acc, item.y + item.height) }
+    if (!hasViewport) {
+        val totalWidth = placedInViewport.fold(rootWidth) { acc, item -> max(acc, item.x + item.width) }
+        val totalHeight = placedInViewport.fold(rootHeight) { acc, item -> max(acc, item.y + item.height) }
+        return MenuLayoutResult(
+            totalWidth = totalWidth,
+            totalHeight = totalHeight,
+            rootX = 0,
+            rootY = 0,
+            placedSubmenus = placedInViewport,
+        )
+    }
+
+    var minX = rootOriginX
+    var minY = rootOriginY
+    var maxX = rootOriginX + rootWidth
+    var maxY = rootOriginY + rootHeight
+    for (item in placedInViewport) {
+        if (item.x < minX) minX = item.x
+        if (item.y < minY) minY = item.y
+        if (item.x + item.width > maxX) maxX = item.x + item.width
+        if (item.y + item.height > maxY) maxY = item.y + item.height
+    }
+
+    val translated = placedInViewport.map { item ->
+        item.copy(x = item.x - minX, y = item.y - minY)
+    }
     return MenuLayoutResult(
-        totalWidth = totalWidth,
-        totalHeight = totalHeight,
-        placedSubmenus = placed,
+        totalWidth = maxX - minX,
+        totalHeight = maxY - minY,
+        rootX = rootOriginX - minX,
+        rootY = rootOriginY - minY,
+        placedSubmenus = translated,
     )
 }
 
@@ -773,6 +859,19 @@ class MenuState internal constructor() {
                 return false
             }
 
+            Key.F10 -> {
+                if (onMenuBarNavigate != null &&
+                    !event.isShiftPressed &&
+                    !event.isCtrlPressed &&
+                    !event.isAltPressed &&
+                    !event.isMetaPressed
+                ) {
+                    onDismissRequested?.invoke()
+                    return true
+                }
+                return false
+            }
+
             else -> {
                 if (!event.isCtrlPressed && !event.isMetaPressed) {
                     val typedChar = event.utf16CodePoint
@@ -915,6 +1014,7 @@ fun Menu(
     }
 
     val pointerScheme = Win9xTheme.pointerScheme
+    val viewportContext = LocalMenuViewportContext.current
     CompositionLocalProvider(LocalMenuDismiss provides currentOnDismiss) {
         Layout(
             modifier = Modifier
@@ -970,6 +1070,9 @@ fun Menu(
                 val rootMenu = measurables.first().measure(constraints)
                 val visibleSubmenus = state.cascadeMenus.values.filter { it.isVisible.value }
                 if (visibleSubmenus.isEmpty()) {
+                    if (viewportContext != null && viewportContext.rootOffsetInPopup != IntOffset.Zero) {
+                        viewportContext.rootOffsetInPopup = IntOffset.Zero
+                    }
                     return@Layout layout(rootMenu.width, rootMenu.height) {
                         rootMenu.place(0, 0)
                     }
@@ -997,10 +1100,17 @@ fun Menu(
                     rootHeight = rootMenu.height,
                     submenus = placementInputs,
                     overlapPx = overlapPx,
+                    viewportBounds = viewportContext?.viewportBounds,
+                    rootOriginInViewport = viewportContext?.rootOriginInViewport ?: IntOffset.Zero,
                 )
 
+                val nextRootOffset = IntOffset(layoutResult.rootX, layoutResult.rootY)
+                if (viewportContext != null && viewportContext.rootOffsetInPopup != nextRootOffset) {
+                    viewportContext.rootOffsetInPopup = nextRootOffset
+                }
+
                 layout(layoutResult.totalWidth, layoutResult.totalHeight) {
-                    rootMenu.place(0, 0)
+                    rootMenu.place(layoutResult.rootX, layoutResult.rootY)
                     for (placed in layoutResult.placedSubmenus) {
                         measuredSubmenus[placed.key]?.place(placed.x, placed.y)
                     }

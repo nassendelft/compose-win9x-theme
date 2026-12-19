@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.drawDashFocus
@@ -628,6 +629,8 @@ fun <T> ListView(
     itemContextMenu: (@Composable MenuScope.(MenuState, Set<Int>, dismiss: () -> Unit) -> Unit)? = null,
     whitespaceContextMenu: (@Composable MenuScope.(MenuState, dismiss: () -> Unit) -> Unit)? = null,
 ) {
+    val viewEnabled = LocalContentEnabled.current
+    val effectiveItemEnabled: (Int) -> Boolean = { index -> viewEnabled && itemEnabled(index) }
     val focusRequester = remember { FocusRequester() }
     var isViewFocused by remember { mutableStateOf(false) }
     val typeAhead = remember(items.size) { TypeAheadMatcher() }
@@ -649,28 +652,30 @@ fun <T> ListView(
     var menuOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     fun handleItemSelect(index: Int, shift: Boolean, ctrl: Boolean) {
+        if (!viewEnabled) return
         focusRequester.requestFocus()
-        if (!itemEnabled(index)) return
+        if (!effectiveItemEnabled(index)) return
         when {
-            shift -> state.selectRangeTo(index, itemEnabled)
+            shift -> state.selectRangeTo(index, effectiveItemEnabled)
             ctrl -> state.toggleSelection(index)
             else -> state.selectSingle(index)
         }
     }
 
     fun handleKeyEvent(event: KeyEvent): Boolean {
+        if (!viewEnabled) return false
         if (event.type != KeyEventType.KeyDown) return false
         if (state.editingIndex != null) return false
 
         if (event.isCtrlPressed && event.key == Key.A) {
-            state.selectAll(items.size, itemEnabled)
+            state.selectAll(items.size, effectiveItemEnabled)
             return true
         }
-        if (event.key == Key.F2 && onItemRename != null && state.focusedIndex in items.indices && itemEnabled(state.focusedIndex)) {
+        if (event.key == Key.F2 && onItemRename != null && state.focusedIndex in items.indices && effectiveItemEnabled(state.focusedIndex)) {
             state.startRename(state.focusedIndex)
             return true
         }
-        if (event.key == Key.Spacebar && state.focusedIndex in items.indices && itemEnabled(state.focusedIndex)) {
+        if (event.key == Key.Spacebar && state.focusedIndex in items.indices && effectiveItemEnabled(state.focusedIndex)) {
             if (state.selectionMode == ListViewSelectionMode.Extended) {
                 state.toggleSelection(state.focusedIndex)
             } else {
@@ -679,8 +684,8 @@ fun <T> ListView(
             return true
         }
         if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
-            val target = state.focusedIndex.takeIf { it in items.indices && itemEnabled(it) }
-                ?: state.selectedIndices.firstOrNull { it in items.indices && itemEnabled(it) }
+            val target = state.focusedIndex.takeIf { it in items.indices && effectiveItemEnabled(it) }
+                ?: state.selectedIndices.firstOrNull { it in items.indices && effectiveItemEnabled(it) }
             if (target != null) {
                 onItemActivate?.invoke(target, items[target])
                 return true
@@ -699,7 +704,7 @@ fun <T> ListView(
             key = event.key,
             pageStep = pageStep,
             isHorizontalList = mode == ListViewMode.List,
-            isEnabled = itemEnabled,
+            isEnabled = effectiveItemEnabled,
         )
         if (navTarget != null) {
             typeAhead.reset()
@@ -707,7 +712,7 @@ fun <T> ListView(
                 targetIndex = navTarget,
                 extendRange = event.isShiftPressed,
                 keepExisting = event.isCtrlPressed,
-                isEnabled = itemEnabled,
+                isEnabled = effectiveItemEnabled,
             )
             return true
         }
@@ -719,7 +724,7 @@ fun <T> ListView(
             itemCount = items.size,
             currentIndex = state.focusedIndex,
             itemLabel = { itemLabel(items[it]) },
-            isEnabled = itemEnabled,
+            isEnabled = effectiveItemEnabled,
         ) ?: return false
         state.selectSingle(matched)
         return true
@@ -740,7 +745,7 @@ fun <T> ListView(
 
     fun itemRightClickModifier(index: Int): Modifier = if (itemContextMenu != null) {
         Modifier.win9xContextMenu(
-            enabled = itemEnabled(index),
+            enabled = effectiveItemEnabled(index),
             onSecondaryPress = {
                 focusRequester.requestFocus()
                 if (!state.isSelected(index)) {
@@ -766,8 +771,8 @@ fun <T> ListView(
     }
 
     val marqueeModifier = Modifier
-        .pointerInput(state.selectionMode, items.size, mode) {
-            if (state.selectionMode != ListViewSelectionMode.Extended) return@pointerInput
+        .pointerInput(viewEnabled, state.selectionMode, items.size, mode) {
+            if (!viewEnabled || state.selectionMode != ListViewSelectionMode.Extended) return@pointerInput
             detectDragGestures(
                 onDragStart = { startOffset ->
                     focusRequester.requestFocus()
@@ -780,7 +785,7 @@ fun <T> ListView(
                     change.consume()
                     marqueeEnd = change.position
                     val rect = normalizeMarqueeRect(start, change.position)
-                    val hit = computeMarqueeSelectedIndices(itemBounds, rect, itemEnabled)
+                    val hit = computeMarqueeSelectedIndices(itemBounds, rect, effectiveItemEnabled)
                     val combined = if (marqueeCtrlHeld) marqueeBaseSelection + hit else hit
                     state.selectIndices(combined, focusIndex = hit.lastOrNull() ?: state.focusedIndex)
                 },
@@ -808,18 +813,18 @@ fun <T> ListView(
         .onFocusChanged { focusState ->
             isViewFocused = focusState.hasFocus
             if (focusState.isFocused && state.focusedIndex !in items.indices) {
-                items.indices.firstOrNull(itemEnabled)?.let { first ->
+                items.indices.firstOrNull(effectiveItemEnabled)?.let { first ->
                     state.ensureFocusedIndex(first)
                 }
             }
         }
-        .focusable()
+        .focusable(enabled = viewEnabled)
         .onKeyEvent(::handleKeyEvent)
         .onGloballyPositioned { viewportCoords = it }
         .then(
             if (whitespaceContextMenu != null || itemContextMenu != null) {
                 Modifier.win9xContextMenu(
-                    enabled = true,
+                    enabled = viewEnabled,
                     onSecondaryPress = { focusRequester.requestFocus() },
                     onOpenContextMenu = { offset ->
                         menuOffset = offset
@@ -917,7 +922,7 @@ fun <T> ListView(
                     )
                 }
                 items.forEachIndexed { index, item ->
-                    val enabled = itemEnabled(index)
+                    val enabled = effectiveItemEnabled(index)
                     val selected = enabled && state.isSelected(index)
                     val focused = enabled && state.focusedIndex == index
                     val editing = enabled && state.editingIndex == index && onItemRename != null
@@ -998,7 +1003,7 @@ fun <T> ListView(
                         .padding(2.dp),
                 ) {
                     items.forEachIndexed { index, item ->
-                        val enabled = itemEnabled(index)
+                        val enabled = effectiveItemEnabled(index)
                         val selected = enabled && state.isSelected(index)
                         val focused = enabled && state.focusedIndex == index
                         val editing = enabled && state.editingIndex == index && onItemRename != null
@@ -1039,7 +1044,7 @@ fun <T> ListView(
                         .padding(2.dp),
                 ) {
                     items.forEachIndexed { index, item ->
-                        val enabled = itemEnabled(index)
+                        val enabled = effectiveItemEnabled(index)
                         val selected = enabled && state.isSelected(index)
                         val focused = enabled && state.focusedIndex == index
                         val editing = enabled && state.editingIndex == index && onItemRename != null

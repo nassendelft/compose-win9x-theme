@@ -44,15 +44,21 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.ncaj.theme.win9x.LocalMnemonicRegistry
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.MnemonicRegistry
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.handleMnemonicKeyEvent
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
+import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
+import javax.swing.SwingUtilities
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import java.awt.Window as AwtWindow
@@ -111,8 +117,39 @@ internal actual fun SecondaryWindowHost(
     val mnemonicRegistry = remember { MnemonicRegistry() }
     val dialogHolder = remember { arrayOfNulls<ComposeDialog>(1) }
     val dragOutline = remember { DragOutlineController() }
+    var modalFlashTrigger by remember { mutableIntStateOf(0) }
+    val soundPlayer = LocalWin9xSoundPlayer.current
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
     DisposableEffect(dragOutline) {
         onDispose { dragOutline.dispose() }
+    }
+    DisposableEffect(modal, owner) {
+        if (!modal || owner == null) {
+            return@DisposableEffect onDispose {}
+        }
+        val listener = AWTEventListener { event ->
+            val mouseEvent = event as? MouseEvent ?: return@AWTEventListener
+            if (mouseEvent.id != MouseEvent.MOUSE_PRESSED) return@AWTEventListener
+            val dialog = dialogHolder[0] ?: return@AWTEventListener
+            if (!dialog.isShowing) return@AWTEventListener
+            val targetWindow = (mouseEvent.component as? AwtWindow)
+                ?: SwingUtilities.getWindowAncestor(mouseEvent.component)
+                ?: return@AWTEventListener
+            if (targetWindow === owner && !isWindowOrOwnedPopupFocused(dialog, targetWindow)) {
+                SwingUtilities.invokeLater {
+                    modalFlashTrigger++
+                    currentSoundPlayer(Win9xSoundEvent.ModalBlocked)
+                    if (dialog.isShowing) {
+                        dialog.toFront()
+                    }
+                }
+            }
+        }
+        val toolkit = Toolkit.getDefaultToolkit()
+        toolkit.addAWTEventListener(listener, AWTEvent.MOUSE_EVENT_MASK)
+        onDispose {
+            toolkit.removeAWTEventListener(listener)
+        }
     }
 
     val minWindowSize = DpSize(minWidth, minHeight)
@@ -376,7 +413,10 @@ internal actual fun SecondaryWindowHost(
             }
         }
 
-        val effectiveActive = isActive && isWindowFocused
+        val effectiveActive = rememberModalFlashIsActive(
+            baseActive = isActive && isWindowFocused,
+            flashTrigger = modalFlashTrigger,
+        )
 
         fun startPointerMove(): WindowBounds {
             val bounds = currentDialog.currentWindowBounds()

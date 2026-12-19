@@ -142,17 +142,18 @@ fun Checkbox(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     label: @Composable BoxScope.() -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val focusRequester = remember { FocusRequester() }
     val colorScheme = Win9xTheme.colorScheme
     val visual = resolveCheckboxVisualState(
         state = state,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         isPressed = isPressed,
         colorScheme = colorScheme,
     )
 
-    RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
+    RegisterMnemonic(mnemonic = mnemonic, enabled = effectiveEnabled) {
         focusRequester.requestFocus()
         onClick()
     }
@@ -162,7 +163,7 @@ fun Checkbox(
             .semantics { toggleableState = state.toToggleableState() }
             .win9xClickable(
                 interactionSource = interactionSource,
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 indication = null,
                 role = Role.Checkbox,
                 focusRequester = focusRequester,

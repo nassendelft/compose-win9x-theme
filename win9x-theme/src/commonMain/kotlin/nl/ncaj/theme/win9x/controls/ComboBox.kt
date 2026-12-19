@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 
 private val ComboBoxListItemHeight = 20.dp
 
@@ -69,6 +70,7 @@ fun <T> ComboBox(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     onItemSelected: ((index: Int, item: T) -> Unit)? = null,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val labels = remember(items, itemText) { items.map(itemText) }
     val textFocusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
@@ -148,7 +150,7 @@ fun <T> ComboBox(
                     }
                 }
             },
-            enabled = enabled,
+            enabled = effectiveEnabled,
             singleLine = true,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -156,7 +158,7 @@ fun <T> ComboBox(
                 .fillMaxWidth()
                 .focusRequester(textFocusRequester)
                 .onPreviewKeyEvent { event ->
-                    if (!enabled || event.type != KeyEventType.KeyDown || items.isEmpty()) {
+                    if (!effectiveEnabled || event.type != KeyEventType.KeyDown || items.isEmpty()) {
                         return@onPreviewKeyEvent false
                     }
                     val target = when (event.key) {
@@ -188,7 +190,7 @@ fun <T> ComboBox(
         )
         ListBox(
             state = listBoxState,
-            enabled = enabled,
+            enabled = effectiveEnabled,
             scrollState = scrollState,
             itemLabel = { labels[it] },
             focusable = false,
@@ -200,8 +202,8 @@ fun <T> ComboBox(
             val isSelected = listBoxState.isSelected(index)
             Text(
                 text = labels[index],
-                enabled = enabled && isItemEnabled,
-                selected = enabled && isSelected,
+                enabled = effectiveEnabled && isItemEnabled,
+                selected = effectiveEnabled && isSelected,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier

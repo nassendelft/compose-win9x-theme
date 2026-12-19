@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.focusDashIndication
 import nl.ncaj.theme.win9x.vector.Icons
@@ -164,6 +165,7 @@ fun Slider(
 ) {
     require(steps >= 2) { "Number of steps must be 2 or larger" }
 
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val clampedStep = step.coerceIn(0, steps - 1)
     val currentStep by rememberUpdatedState(clampedStep)
     val currentOnStep by rememberUpdatedState(onStep)
@@ -178,7 +180,7 @@ fun Slider(
     val thumbShape = resolveSliderThumbShape(orientation, tickPlacement)
     val thumbMainSizePx = with(density) { 11.dp.roundToPx() }
     val visualState = resolveSliderVisualState(
-        enabled = enabled,
+        enabled = effectiveEnabled,
         isPressed = isPressed,
         colorScheme = colorScheme,
     )
@@ -288,9 +290,9 @@ fun Slider(
         modifier = modifier
             .focusRequester(focusRequester)
             .semantics {
-                if (!enabled) disabled()
+                if (!effectiveEnabled) disabled()
                 setProgress { targetValue ->
-                    if (!enabled) return@setProgress false
+                    if (!effectiveEnabled) return@setProgress false
                     val targetStep = (targetValue.coerceIn(0f, 1f) * (steps - 1)).roundToInt()
                     if (targetStep != currentStep) {
                         currentOnStep(targetStep)
@@ -298,9 +300,9 @@ fun Slider(
                     true
                 }
             }
-            .focusable(enabled = enabled, interactionSource = interactionSource)
+            .focusable(enabled = effectiveEnabled, interactionSource = interactionSource)
             .onKeyEvent { event ->
-                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val nextStep = when (event.key) {
                     Key.DirectionRight, Key.DirectionUp -> applySliderKeyDelta(currentStep, steps, 1)
                     Key.DirectionLeft, Key.DirectionDown -> applySliderKeyDelta(currentStep, steps, -1)
@@ -317,8 +319,8 @@ fun Slider(
             }
             .focusDashIndication(interactionSource)
             .padding(4.dp)
-            .pointerInput(enabled, steps, isVertical, thumbMainSizePx, interactionSource) {
-                if (!enabled) return@pointerInput
+            .pointerInput(effectiveEnabled, steps, isVertical, thumbMainSizePx, interactionSource) {
+                if (!effectiveEnabled) return@pointerInput
                 val thumbMainSizeFloat = thumbMainSizePx.toFloat()
                 awaitPointerEventScope {
                     while (true) {

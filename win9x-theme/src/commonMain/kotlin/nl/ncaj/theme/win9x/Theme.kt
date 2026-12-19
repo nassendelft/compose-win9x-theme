@@ -504,10 +504,38 @@ internal val LocalDefaultTextColor = compositionLocalOf { Color.Unspecified }
 
 /**
  * Indicates whether the enclosing control is enabled. Descendant [nl.ncaj.theme.win9x.controls.Text]
- * composables read this by default so disabled containers automatically apply the engraved
- * unavailable appearance without callers repeating `enabled = false`.
+ * composables and interactive controls read this by default so disabled containers (such as a
+ * disabled [nl.ncaj.theme.win9x.controls.Grouping]) automatically disable and apply the engraved
+ * unavailable appearance to their descendants without callers repeating `enabled = false`.
  */
 val LocalContentEnabled = compositionLocalOf { true }
+
+/**
+ * Classic Windows 9x system sound cues that a host application may optionally play via
+ * [LocalWin9xSoundPlayer] (for example, `Toolkit.getDefaultToolkit().beep()` or WAV playback).
+ */
+enum class Win9xSoundEvent {
+    /** Generic system beep (e.g., invalid input or reaching a text box `maxLength`). */
+    DefaultBeep,
+
+    /** Information message box (`MB_ICONINFORMATION`). */
+    Information,
+
+    /** Exclamation / warning message box (`MB_ICONWARNING`). */
+    Warning,
+
+    /** Critical stop / error message box (`MB_ICONERROR`). */
+    Critical,
+
+    /** Blocked click outside an active modal dialog window. */
+    ModalBlocked,
+}
+
+/**
+ * Optional callback for Windows 9x system sound cues. Defaults to a no-op so silent apps and
+ * tests do not emit audio unless explicitly wired by the host.
+ */
+val LocalWin9xSoundPlayer = staticCompositionLocalOf<(Win9xSoundEvent) -> Unit> { {} }
 
 object Win9xTheme {
     val colorScheme: ColorScheme

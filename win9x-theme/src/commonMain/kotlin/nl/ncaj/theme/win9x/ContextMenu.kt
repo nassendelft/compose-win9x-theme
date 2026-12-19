@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
 import nl.ncaj.theme.win9x.controls.MenuScope
 import nl.ncaj.theme.win9x.controls.MenuState
+import nl.ncaj.theme.win9x.controls.MenuViewportContext
 import nl.ncaj.theme.win9x.controls.PopupMenu
 import kotlin.math.roundToInt
 
@@ -87,7 +88,10 @@ internal fun clampPopupPosition(
 
 internal class ClampedContextMenuPositionProvider(
     private val localOffset: IntOffset,
+    private val viewportContext: MenuViewportContext? = null,
 ) : PopupPositionProvider {
+    private var anchoredRootOrigin: IntOffset? = null
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -98,7 +102,29 @@ internal class ClampedContextMenuPositionProvider(
             x = anchorBounds.left + localOffset.x,
             y = anchorBounds.top + localOffset.y,
         )
-        return clampPopupPosition(anchor, popupContentSize, windowSize)
+        val context = viewportContext
+        if (context == null) {
+            return clampPopupPosition(anchor, popupContentSize, windowSize)
+        }
+
+        val viewportBounds = IntRect(IntOffset.Zero, windowSize)
+        if (context.viewportBounds != viewportBounds) {
+            context.viewportBounds = viewportBounds
+        }
+        val rootOrigin = anchoredRootOrigin ?: clampPopupPosition(anchor, popupContentSize, windowSize).also {
+            anchoredRootOrigin = it
+        }
+        if (context.rootOriginInViewport != rootOrigin) {
+            context.rootOriginInViewport = rootOrigin
+        }
+
+        val offset = context.rootOffsetInPopup
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        return IntOffset(
+            x = (rootOrigin.x - offset.x).coerceIn(0, maxX),
+            y = (rootOrigin.y - offset.y).coerceIn(0, maxY),
+        )
     }
 }
 

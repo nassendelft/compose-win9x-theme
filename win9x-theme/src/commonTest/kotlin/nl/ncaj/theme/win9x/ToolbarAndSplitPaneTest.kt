@@ -2,8 +2,11 @@ package nl.ncaj.theme.win9x
 
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.controls.SplitPaneState
+import nl.ncaj.theme.win9x.controls.ToolbarButtonBorderKind
 import nl.ncaj.theme.win9x.controls.ToolbarButtonSize
+import nl.ncaj.theme.win9x.controls.ToolbarStyle
 import nl.ncaj.theme.win9x.controls.computeSplitDragOutcome
+import nl.ncaj.theme.win9x.controls.resolveToolbarButtonBorderKind
 import nl.ncaj.theme.win9x.vector.Win9xToolbarIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +26,38 @@ class ToolbarAndSplitPaneTest {
         assertEquals(32.dp, ToolbarButtonSize.Large.buttonWidth)
         assertEquals(30.dp, ToolbarButtonSize.Large.buttonHeight)
         assertEquals(24.dp, ToolbarButtonSize.Large.iconSize)
+    }
+
+    @Test
+    fun flatToolbarStyleHotTracksBorderAndSinksOnPress() {
+        // Raised style always shows raised bevel at rest and sunken on press
+        assertEquals(
+            ToolbarButtonBorderKind.Raised3D,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Raised, enabled = true, isHovered = false, isPressedOrChecked = false),
+        )
+        assertEquals(
+            ToolbarButtonBorderKind.Pressed3D,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Raised, enabled = true, isHovered = false, isPressedOrChecked = true),
+        )
+
+        // Flat (Win98) style is borderless at rest, thin raised on hover, thin sunken on press/checked
+        assertEquals(
+            ToolbarButtonBorderKind.None,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Flat, enabled = true, isHovered = false, isPressedOrChecked = false),
+        )
+        assertEquals(
+            ToolbarButtonBorderKind.FlatHotRaised,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Flat, enabled = true, isHovered = true, isPressedOrChecked = false),
+        )
+        assertEquals(
+            ToolbarButtonBorderKind.FlatSunken,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Flat, enabled = true, isHovered = false, isPressedOrChecked = true),
+        )
+        // Disabled flat buttons do not hot-track on hover
+        assertEquals(
+            ToolbarButtonBorderKind.None,
+            resolveToolbarButtonBorderKind(ToolbarStyle.Flat, enabled = false, isHovered = true, isPressedOrChecked = false),
+        )
     }
 
     @Test

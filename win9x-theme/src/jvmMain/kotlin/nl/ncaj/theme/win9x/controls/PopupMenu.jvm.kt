@@ -2,6 +2,7 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,19 +52,24 @@ actual fun PopupMenu(
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     if (GraphicsEnvironment.isHeadless()) {
-        val positionProvider = remember(offset) { ClampedContextMenuPositionProvider(offset) }
+        val viewportContext = remember(offset) { MenuViewportContext() }
+        val positionProvider = remember(offset, viewportContext) {
+            ClampedContextMenuPositionProvider(offset, viewportContext)
+        }
         Popup(
             popupPositionProvider = positionProvider,
             onDismissRequest = onDismissRequested,
             properties = PopupProperties(focusable = true),
         ) {
-            Menu(
-                state = menuState,
-                onDismissRequested = onDismissRequested,
-                onMenuBarNavigate = onMenuBarNavigate,
-                requestFocusOnAppear = true,
-                content = menu,
-            )
+            CompositionLocalProvider(LocalMenuViewportContext provides viewportContext) {
+                Menu(
+                    state = menuState,
+                    onDismissRequested = onDismissRequested,
+                    onMenuBarNavigate = onMenuBarNavigate,
+                    requestFocusOnAppear = true,
+                    content = menu,
+                )
+            }
         }
         return
     }
@@ -144,6 +150,24 @@ actual fun PopupMenu(
         y = ownerOrigin.y + ((initialAnchor.y + offset.y) / density.density).roundToInt(),
     )
     val usableScreenBounds = resolveUsableScreenBounds(screenAnchor, owner)
+    val viewportContext = remember(screenAnchor, usableScreenBounds, density.density) {
+        val scale = density.density
+        MenuViewportContext(
+            viewportBounds = IntRect(
+                left = (usableScreenBounds.left * scale).roundToInt(),
+                top = (usableScreenBounds.top * scale).roundToInt(),
+                right = (usableScreenBounds.right * scale).roundToInt(),
+                bottom = (usableScreenBounds.bottom * scale).roundToInt(),
+            ),
+            rootOriginInViewport = IntOffset(
+                x = (screenAnchor.x * scale).roundToInt(),
+                y = (screenAnchor.y * scale).roundToInt(),
+            ),
+        )
+    }
+    var anchoredRootOriginAwt by remember(screenAnchor, usableScreenBounds) {
+        mutableStateOf<IntOffset?>(null)
+    }
 
     val focusListener = remember {
         object : WindowFocusListener {
@@ -202,10 +226,29 @@ actual fun PopupMenu(
                 )
             }
 
-            val clampedPosition = clampPopupPosition(
-                anchor = screenAnchor,
-                popupSize = popupSize,
-                bounds = usableScreenBounds,
+            val rootOriginAwt = anchoredRootOriginAwt
+                ?: clampPopupPosition(
+                    anchor = screenAnchor,
+                    popupSize = popupSize,
+                    bounds = usableScreenBounds,
+                ).also { origin ->
+                    if (measuredContentSize != IntSize.Zero) {
+                        anchoredRootOriginAwt = origin
+                        val scale = density.density
+                        viewportContext.rootOriginInViewport = IntOffset(
+                            x = (origin.x * scale).roundToInt(),
+                            y = (origin.y * scale).roundToInt(),
+                        )
+                    }
+                }
+
+            val rootOffsetAwtX = (viewportContext.rootOffsetInPopup.x / density.density).roundToInt()
+            val rootOffsetAwtY = (viewportContext.rootOffsetInPopup.y / density.density).roundToInt()
+            val maxX = (usableScreenBounds.right - popupSize.width).coerceAtLeast(usableScreenBounds.left)
+            val maxY = (usableScreenBounds.bottom - popupSize.height).coerceAtLeast(usableScreenBounds.top)
+            val clampedPosition = IntOffset(
+                x = (rootOriginAwt.x - rootOffsetAwtX).coerceIn(usableScreenBounds.left, maxX),
+                y = (rootOriginAwt.y - rootOffsetAwtY).coerceIn(usableScreenBounds.top, maxY),
             )
 
             if (dialog.width != popupSize.width || dialog.height != popupSize.height) {
@@ -217,16 +260,18 @@ actual fun PopupMenu(
             }
         },
     ) {
-        Menu(
-            modifier = Modifier
-                .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-                .onSizeChanged { measuredContentSize = it },
-            state = currentMenuState,
-            onDismissRequested = currentOnDismissRequested,
-            onMenuBarNavigate = currentOnMenuBarNavigate,
-            requestFocusOnAppear = true,
-            content = currentMenu,
-        )
+        CompositionLocalProvider(LocalMenuViewportContext provides viewportContext) {
+            Menu(
+                modifier = Modifier
+                    .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                    .onSizeChanged { measuredContentSize = it },
+                state = currentMenuState,
+                onDismissRequested = currentOnDismissRequested,
+                onMenuBarNavigate = currentOnMenuBarNavigate,
+                requestFocusOnAppear = true,
+                content = currentMenu,
+            )
+        }
     }
 }
 

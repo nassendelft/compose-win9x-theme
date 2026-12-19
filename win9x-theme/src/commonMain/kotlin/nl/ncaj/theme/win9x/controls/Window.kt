@@ -32,13 +32,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
@@ -313,6 +319,8 @@ fun TitleBar(
     isActive: Boolean = true,
     style: WindowStyle = WindowStyle.Primary,
     icon: @Composable (() -> Unit)? = null,
+    onIconClick: (() -> Unit)? = null,
+    onIconDoubleClick: (() -> Unit)? = null,
     buttons: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = Win9xTheme.colorScheme
@@ -323,6 +331,9 @@ fun TitleBar(
     } else {
         baseTypography.copy(color = textColor, fontWeight = FontWeight.Bold)
     }
+    val doubleTapTimeoutMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val currentOnIconClick = rememberUpdatedState(onIconClick)
+    val currentOnIconDoubleClick = rememberUpdatedState(onIconDoubleClick)
 
     TitleBar(
         modifier = modifier,
@@ -330,8 +341,38 @@ fun TitleBar(
         style = style,
     ) {
         if (style == WindowStyle.Primary && icon != null) {
+            val iconModifier = if (onIconClick != null || onIconDoubleClick != null) {
+                Modifier
+                    .size(16.dp)
+                    .pointerInput(doubleTapTimeoutMillis) {
+                        var lastTapMark: TimeMark? = null
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                if (event.type != PointerEventType.Press) continue
+                                val change = event.changes.firstOrNull { it.pressed && !it.isConsumed } ?: continue
+                                if (!event.buttons.isPrimaryPressed) continue
+                                change.consume()
+
+                                val now = TimeSource.Monotonic.markNow()
+                                val previous = lastTapMark
+                                if (previous != null &&
+                                    previous.elapsedNow().inWholeMilliseconds <= doubleTapTimeoutMillis
+                                ) {
+                                    lastTapMark = null
+                                    currentOnIconDoubleClick.value?.invoke()
+                                } else {
+                                    lastTapMark = now
+                                    currentOnIconClick.value?.invoke()
+                                }
+                            }
+                        }
+                    }
+            } else {
+                Modifier.size(16.dp)
+            }
             Box(
-                modifier = Modifier.size(16.dp),
+                modifier = iconModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 icon()
@@ -499,6 +540,8 @@ fun Window(
     isActive: Boolean = true,
     style: WindowStyle = WindowStyle.Primary,
     icon: @Composable (() -> Unit)? = null,
+    onIconClick: (() -> Unit)? = null,
+    onIconDoubleClick: (() -> Unit)? = null,
     menuBar: (@Composable () -> Unit)? = null,
     statusBar: (StatusBarScope.() -> Unit)? = null,
     statusBarMessage: String? = null,
@@ -524,6 +567,8 @@ fun Window(
                 isActive = isActive,
                 style = style,
                 icon = icon,
+                onIconClick = onIconClick,
+                onIconDoubleClick = onIconDoubleClick,
                 buttons = buttons,
             )
         }

@@ -38,6 +38,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -56,12 +57,16 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.MnemonicScope
 import nl.ncaj.theme.win9x.Win9xMetrics
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.win9xContextMenu
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Computes a centered screen position for a secondary window relative to its owner window,
@@ -105,6 +110,33 @@ internal fun clampCenteredDragOffset(
         x = dragOffset.x.coerceIn(-centeredX, availableX - centeredX),
         y = dragOffset.y.coerceIn(-centeredY, availableY - centeredY),
     )
+}
+
+internal const val ModalFlashStepMillis: Long = 70L
+internal const val ModalFlashToggleCount: Int = 6
+
+/**
+ * Alternates a modal secondary window's active title-bar state between inactive and active when
+ * [flashTrigger] increments (classic Windows 9x `FlashWindow` cue on blocked owner clicks).
+ */
+@Composable
+internal fun rememberModalFlashIsActive(
+    baseActive: Boolean,
+    flashTrigger: Int,
+): Boolean {
+    var flashOverride by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(flashTrigger) {
+        if (flashTrigger <= 0) return@LaunchedEffect
+        try {
+            repeat(ModalFlashToggleCount) { step ->
+                flashOverride = step % 2 == 1
+                delay(ModalFlashStepMillis.milliseconds)
+            }
+        } finally {
+            flashOverride = null
+        }
+    }
+    return flashOverride ?: baseActive
 }
 
 /**
@@ -170,9 +202,13 @@ internal fun InWindowSecondaryWindowHost(
     var showWindowMenu by remember { mutableStateOf(false) }
     var windowMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     var titleBarHeightPx by remember { mutableIntStateOf(0) }
+    var modalFlashTrigger by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val soundPlayer = LocalWin9xSoundPlayer.current
+    val currentSoundPlayer by rememberUpdatedState(soundPlayer)
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
+    val effectiveActive = rememberModalFlashIsActive(baseActive = isActive, flashTrigger = modalFlashTrigger)
 
     fun centeredTopLeft(
         offset: IntOffset,
@@ -318,14 +354,14 @@ internal fun InWindowSecondaryWindowHost(
         ) {
             Window(
                 modifier = if (currentManualSize != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
-                isActive = isActive,
+                isActive = effectiveActive,
                 sizeGrip = sizeGripComposable,
                 fillContentHeight = currentManualSize != null,
                 minHeight = minHeight,
                 titleBar = {
                     Box {
                         val colorScheme = Win9xTheme.colorScheme
-                        val captionColor = if (isActive) colorScheme.captionText else colorScheme.inactiveCaptionText
+                        val captionColor = if (effectiveActive) colorScheme.captionText else colorScheme.inactiveCaptionText
                         val captionStyle = if (style == WindowStyle.Palette) {
                             Win9xTheme.typography.caption.copy(
                                 color = captionColor,
@@ -340,7 +376,7 @@ internal fun InWindowSecondaryWindowHost(
                         }
 
                         TitleBar(
-                            isActive = isActive,
+                            isActive = effectiveActive,
                             style = style,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -488,6 +524,31 @@ internal fun InWindowSecondaryWindowHost(
                             containerSize = newSize,
                             windowSize = measuredSize,
                         )
+                    }
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type != PointerEventType.Press) continue
+                                val change = event.changes.firstOrNull { it.pressed } ?: continue
+                                if (measuredSize.width <= 0 || measuredSize.height <= 0) continue
+                                val topLeft = centeredTopLeft(
+                                    offset = dragOffset,
+                                    windowPx = measuredSize,
+                                    viewportPx = containerSize,
+                                )
+                                val pos = change.position
+                                val insideDialog = pos.x >= topLeft.x.toFloat() &&
+                                    pos.x <= (topLeft.x + measuredSize.width).toFloat() &&
+                                    pos.y >= topLeft.y.toFloat() &&
+                                    pos.y <= (topLeft.y + measuredSize.height).toFloat()
+                                if (!insideDialog) {
+                                    change.consume()
+                                    modalFlashTrigger++
+                                    currentSoundPlayer(Win9xSoundEvent.ModalBlocked)
+                                }
+                            }
+                        }
                     },
             ) {
                 windowBody()

@@ -120,11 +120,12 @@ fun OptionSetButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val focusRequester = remember { FocusRequester() }
-    val visual = resolveOptionSetVisualState(state = state, enabled = enabled, isPressed = isPressed)
+    val visual = resolveOptionSetVisualState(state = state, enabled = effectiveEnabled, isPressed = isPressed)
 
-    RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
+    RegisterMnemonic(mnemonic = mnemonic, enabled = effectiveEnabled) {
         focusRequester.requestFocus()
         onClick()
     }
@@ -149,7 +150,7 @@ fun OptionSetButton(
             .semantics { toggleableState = state.toToggleableState() }
             .win9xClickable(
                 interactionSource = interactionSource,
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 indication = null,
                 role = Role.Button,
                 focusRequester = focusRequester,

@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalWin9xSoundPlayer
 import nl.ncaj.theme.win9x.Win9xMetrics
+import nl.ncaj.theme.win9x.Win9xSoundEvent
 import nl.ncaj.theme.win9x.vector.Win9xMessageBoxIcons
 
 /**
@@ -161,6 +164,17 @@ fun MessageBox(
     val specs = resolveMessageBoxButtons(buttons = buttons, defaultButton = defaultButton)
     val defaultResult = specs.firstOrNull { it.isDefault }?.result
     val cancelResult = resolveMessageBoxCancelResult(buttons)
+    val soundPlayer = LocalWin9xSoundPlayer.current
+
+    LaunchedEffect(icon) {
+        val event = when (icon) {
+            MessageBoxIcon.None -> Win9xSoundEvent.DefaultBeep
+            MessageBoxIcon.Information -> Win9xSoundEvent.Information
+            MessageBoxIcon.Warning -> Win9xSoundEvent.Warning
+            MessageBoxIcon.Critical -> Win9xSoundEvent.Critical
+        }
+        soundPlayer(event)
+    }
 
     DialogBox(
         title = title,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -347,11 +348,16 @@ private fun WizardBody(
     onPrimary: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(Win9xMetrics.dialogMargin),
+    val defaultButtonController = remember { DialogDefaultButtonController() }
+    CompositionLocalProvider(
+        LocalDialogDefaultButtonController provides defaultButtonController,
+        LocalSelectAllTextOnFocus provides true,
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Win9xMetrics.dialogMargin),
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -425,6 +431,7 @@ private fun WizardBody(
                 Text("Cancel")
             }
         }
+    }
     }
 }
 

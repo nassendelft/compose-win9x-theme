@@ -2,13 +2,19 @@ package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -29,6 +35,30 @@ import nl.ncaj.theme.win9x.innerButtonPressedBorderSpec
 import nl.ncaj.theme.win9x.win9xBorder
 import nl.ncaj.theme.win9x.win9xClickable
 
+/**
+ * Coordinates dynamic Windows 9x dialog default-button (`DM_SETDEFID`) visuals across [Button]s
+ * inside a [DialogBox] or [Wizard]. When any push button receives focus, the 1px outer
+ * `windowFrame` default border temporarily transfers to that focused button and returns to the
+ * dialog's static `isDefault = true` button once focus leaves push buttons.
+ */
+internal class DialogDefaultButtonController {
+    var focusedButtonId by mutableStateOf<Any?>(null)
+}
+
+internal val LocalDialogDefaultButtonController = compositionLocalOf<DialogDefaultButtonController?> { null }
+
+internal fun resolveEffectiveDefaultButton(
+    isDefault: Boolean,
+    buttonId: Any,
+    focusedButtonId: Any?,
+    inDialog: Boolean,
+    focusable: Boolean,
+): Boolean = if (inDialog && focusable && focusedButtonId != null) {
+    focusedButtonId == buttonId
+} else {
+    isDefault
+}
+
 @Composable
 fun Button(
     onClick: () -> Unit,
@@ -43,11 +73,40 @@ fun Button(
     focusable: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val focusRequester = remember { FocusRequester() }
-    val activePressed = enabled && isPressed
+    val activePressed = effectiveEnabled && isPressed
+    val dialogDefaultController = LocalDialogDefaultButtonController.current
+    val buttonId = remember { Any() }
 
-    RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
+    if (dialogDefaultController != null && focusable) {
+        LaunchedEffect(isFocused, effectiveEnabled, dialogDefaultController) {
+            if (isFocused && effectiveEnabled) {
+                dialogDefaultController.focusedButtonId = buttonId
+            } else if (dialogDefaultController.focusedButtonId == buttonId) {
+                dialogDefaultController.focusedButtonId = null
+            }
+        }
+        DisposableEffect(dialogDefaultController, buttonId) {
+            onDispose {
+                if (dialogDefaultController.focusedButtonId == buttonId) {
+                    dialogDefaultController.focusedButtonId = null
+                }
+            }
+        }
+    }
+
+    val showDefaultBorder = resolveEffectiveDefaultButton(
+        isDefault = isDefault,
+        buttonId = buttonId,
+        focusedButtonId = dialogDefaultController?.focusedButtonId,
+        inDialog = dialogDefaultController != null,
+        focusable = focusable,
+    )
+
+    RegisterMnemonic(mnemonic = mnemonic, enabled = effectiveEnabled) {
         if (focusable) {
             focusRequester.requestFocus()
         }
@@ -60,7 +119,7 @@ fun Button(
             .background(background)
             .win9xClickable(
                 interactionSource = interactionSource,
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 indication = FocusDashIndication(Win9xMetrics.focusButtonInset),
                 role = Role.Button,
                 focusRequester = if (focusable) focusRequester else null,
@@ -70,7 +129,7 @@ fun Button(
             )
             .then(
                 when {
-                    isDefault -> Modifier.defaultButtonBorder(pressed = activePressed)
+                    showDefaultBorder -> Modifier.defaultButtonBorder(pressed = activePressed)
                     activePressed -> Modifier.win9xBorder(borders.pressed)
                     else -> Modifier.win9xBorder(borders.normal)
                 }
@@ -79,7 +138,7 @@ fun Button(
             .then(if (activePressed) Modifier.offset(1.dp, 1.dp) else Modifier),
         contentAlignment = Alignment.Center,
         content = {
-            CompositionLocalProvider(LocalContentEnabled provides enabled) {
+            CompositionLocalProvider(LocalContentEnabled provides effectiveEnabled) {
                 content()
             }
         }

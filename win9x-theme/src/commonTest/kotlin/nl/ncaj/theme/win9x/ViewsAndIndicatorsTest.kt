@@ -9,6 +9,8 @@ import nl.ncaj.theme.win9x.controls.TreeNavigationAction
 import nl.ncaj.theme.win9x.controls.TreeViewScope
 import nl.ncaj.theme.win9x.controls.TreeViewState
 import nl.ncaj.theme.win9x.controls.calculateProgressBlockCount
+import nl.ncaj.theme.win9x.controls.calculateSmoothProgressFillPx
+import nl.ncaj.theme.win9x.controls.collectSubtreeExpandableKeys
 import nl.ncaj.theme.win9x.controls.computeMarqueeSelectedIndices
 import nl.ncaj.theme.win9x.controls.flattenTreeNodes
 import nl.ncaj.theme.win9x.controls.normalizeMarqueeRect
@@ -39,6 +41,16 @@ class ViewsAndIndicatorsTest {
         // Non-positive dimensions return 0
         assertEquals(0, calculateProgressBlockCount(progress = 0.5f, trackWidthPx = 0f, blockWidthPx = 8f, gapWidthPx = 2f))
         assertEquals(0, calculateProgressBlockCount(progress = 0.5f, trackWidthPx = 50f, blockWidthPx = 0f, gapWidthPx = 2f))
+    }
+
+    @Test
+    fun smoothProgressFillClampsToTrackBounds() {
+        assertEquals(0f, calculateSmoothProgressFillPx(progress = -0.5f, trackLengthPx = 120f))
+        assertEquals(0f, calculateSmoothProgressFillPx(progress = 0f, trackLengthPx = 120f))
+        assertEquals(30f, calculateSmoothProgressFillPx(progress = 0.25f, trackLengthPx = 120f))
+        assertEquals(120f, calculateSmoothProgressFillPx(progress = 1f, trackLengthPx = 120f))
+        assertEquals(120f, calculateSmoothProgressFillPx(progress = 1.8f, trackLengthPx = 120f))
+        assertEquals(0f, calculateSmoothProgressFillPx(progress = 0.5f, trackLengthPx = 0f))
     }
 
     // endregion
@@ -186,6 +198,63 @@ class ViewsAndIndicatorsTest {
             TreeNavigationAction.Activate("A2"),
             resolveTreeNavigationAction(Key.Enter, nodes, "A2", state::isExpanded, collapsable = true),
         )
+    }
+
+    @Test
+    fun treeNumpadKeysExpandCollapseAndExpandSubtreeRecursively() {
+        val scope = TreeViewScope().apply {
+            item(key = "root", children = {
+                item(key = "branch1", children = {
+                    item(key = "sub1", children = {
+                        item(key = "leaf1") {}
+                    }) {}
+                }) {}
+                item(key = "branch2", children = {
+                    item(key = "leaf2") {}
+                }) {}
+            }) {}
+        }
+
+        val state = TreeViewState(defaultExpanded = false)
+        val collapsedNodes = flattenTreeNodes(scope) { state.isExpanded(it) }
+        assertEquals(listOf("root"), collapsedNodes.map { it.key })
+
+        // Numpad + expands collapsed node; Numpad - is no-op on collapsed node
+        assertEquals(
+            TreeNavigationAction.Expand("root"),
+            resolveTreeNavigationAction(Key.NumPadAdd, collapsedNodes, "root", state::isExpanded, collapsable = true),
+        )
+        assertNull(
+            resolveTreeNavigationAction(Key.NumPadSubtract, collapsedNodes, "root", state::isExpanded, collapsable = true),
+        )
+
+        // Numpad * requests recursive subtree expansion even when descendants are currently collapsed
+        assertEquals(
+            TreeNavigationAction.ExpandSubtree("root"),
+            resolveTreeNavigationAction(Key.NumPadMultiply, collapsedNodes, "root", state::isExpanded, collapsable = true),
+        )
+        val subtreeKeys = collectSubtreeExpandableKeys(scope, "root")
+        assertEquals(setOf("root", "branch1", "sub1", "branch2"), subtreeKeys)
+
+        state.expandAll(subtreeKeys)
+        val expandedNodes = flattenTreeNodes(scope) { state.isExpanded(it) }
+        assertEquals(listOf("root", "branch1", "sub1", "leaf1", "branch2", "leaf2"), expandedNodes.map { it.key })
+
+        // Numpad - collapses expanded node; Numpad + is no-op on already expanded node
+        assertEquals(
+            TreeNavigationAction.Collapse("root"),
+            resolveTreeNavigationAction(Key.NumPadSubtract, expandedNodes, "root", state::isExpanded, collapsable = true),
+        )
+        assertNull(
+            resolveTreeNavigationAction(Key.NumPadAdd, expandedNodes, "root", state::isExpanded, collapsable = true),
+        )
+
+        // Inline rename state lifecycle
+        state.startRename("leaf1")
+        assertEquals("leaf1", state.editingKey)
+        assertEquals("leaf1", state.selectedKey)
+        state.stopRename()
+        assertNull(state.editingKey)
     }
 
     // endregion

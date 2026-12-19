@@ -25,6 +25,8 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -221,6 +223,16 @@ fun Window(
             return false
         }
 
+        if (event.key == Key.F10 &&
+            !event.isShiftPressed &&
+            !event.isCtrlPressed &&
+            !event.isAltPressed &&
+            !event.isMetaPressed &&
+            !showWindowMenu &&
+            menuBarHostController.toggleMenuBar()
+        ) {
+            return true
+        }
         if (event.isAltPressed && event.key == Key.Spacebar) {
             windowMenuOffset = IntOffset(0, barHeightPx)
             showWindowMenu = true

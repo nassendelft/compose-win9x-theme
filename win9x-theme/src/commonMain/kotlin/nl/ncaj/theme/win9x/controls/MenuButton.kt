@@ -22,6 +22,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.vector.ArrowDown
 import nl.ncaj.theme.win9x.vector.Icons
@@ -42,6 +43,7 @@ fun MenuButton(
     mnemonic: Char? = null,
     menu: @Composable MenuScope.(MenuState) -> Unit = {},
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     var displayMenu by remember { mutableStateOf(false) }
     var lastDismissMark by remember { mutableStateOf<TimeMark?>(null) }
     val colorScheme = Win9xTheme.colorScheme
@@ -60,10 +62,10 @@ fun MenuButton(
                     displayMenu = !displayMenu
                 }
             },
-            enabled = enabled,
+            enabled = effectiveEnabled,
             mnemonic = mnemonic,
             modifier = Modifier.onPreviewKeyEvent { event ->
-                if (enabled && event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
+                if (effectiveEnabled && event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                     displayMenu = true
                     true
                 } else {
@@ -74,7 +76,7 @@ fun MenuButton(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     label()
                     Spacer(Modifier.width(5.dp))
-                    if (enabled) {
+                    if (effectiveEnabled) {
                         Image(
                             painter = arrowPainter,
                             contentDescription = null,
@@ -98,7 +100,7 @@ fun MenuButton(
                 }
             },
         )
-        if (displayMenu) {
+        if (displayMenu && effectiveEnabled) {
             Box {
                 PopupMenu(
                     onDismissRequested = {

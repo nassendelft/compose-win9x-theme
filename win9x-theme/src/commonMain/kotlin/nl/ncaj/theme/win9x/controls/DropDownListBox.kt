@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.LocalDefaultTextColor
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.drawFocusDash
@@ -213,6 +214,7 @@ fun DropDownListBox(
     popupScrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) = with(LocalDensity.current) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val colorScheme = Win9xTheme.colorScheme
     val focusManager = LocalFocusManager.current
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -225,8 +227,8 @@ fun DropDownListBox(
     val currentExpanded by rememberUpdatedState(expanded)
     val currentOnExpandChange by rememberUpdatedState(onExpandChange)
 
-    LaunchedEffect(enabled) {
-        if (!enabled && expanded) {
+    LaunchedEffect(effectiveEnabled) {
+        if (!effectiveEnabled && expanded) {
             onExpandChange(false)
         }
     }
@@ -241,7 +243,7 @@ fun DropDownListBox(
         }
     }
 
-    val showFieldSelection = enabled && isFocused && !expanded
+    val showFieldSelection = effectiveEnabled && isFocused && !expanded
     val handlePopupKey: (KeyEvent) -> Boolean = { event ->
         if (event.type != KeyEventType.KeyDown) {
             false
@@ -270,7 +272,7 @@ fun DropDownListBox(
                 .height(IntrinsicSize.Min)
                 .semantics(mergeDescendants = true) {
                     role = Role.DropdownList
-                    if (!enabled) {
+                    if (!effectiveEnabled) {
                         disabled()
                     } else {
                         onClick {
@@ -280,9 +282,9 @@ fun DropDownListBox(
                     }
                 }
                 .focusRequester(focusRequester)
-                .focusable(enabled = enabled, interactionSource = interactionSource)
+                .focusable(enabled = effectiveEnabled, interactionSource = interactionSource)
                 .onKeyEvent { event ->
-                    if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                     if (expanded) {
                         handlePopupKey(event)
                     } else {
@@ -299,8 +301,8 @@ fun DropDownListBox(
                         }
                     }
                 }
-                .pointerInput(enabled, interactionSource, focusRequester) {
-                    if (!enabled) return@pointerInput
+                .pointerInput(effectiveEnabled, interactionSource, focusRequester) {
+                    if (!effectiveEnabled) return@pointerInput
                     awaitPointerEventScope {
                         while (true) {
                             val downEvent = awaitPointerEvent(PointerEventPass.Main)
@@ -352,7 +354,7 @@ fun DropDownListBox(
                     containerSize = coords.size
                     anchorPositionInWindow = coords.positionInWindow().round()
                 }
-                .background(if (enabled) colorScheme.window else colorScheme.buttonFace)
+                .background(if (effectiveEnabled) colorScheme.window else colorScheme.buttonFace)
                 .sunkenBorder(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -368,7 +370,7 @@ fun DropDownListBox(
                 CompositionLocalProvider(LocalDefaultTextColor provides colorScheme.windowText) {
                     Text(
                         text = text,
-                        enabled = enabled,
+                        enabled = effectiveEnabled,
                         selected = showFieldSelection,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -380,17 +382,17 @@ fun DropDownListBox(
                     .width(16.dp)
                     .fillMaxHeight()
                     .background(colorScheme.buttonFace)
-                    .win9xBorder(if (enabled && isPressed) borders.pressed else borders.normal),
+                    .win9xBorder(if (effectiveEnabled && isPressed) borders.pressed else borders.normal),
                 contentAlignment = Alignment.Center,
             ) {
                 EngravedArrowDown(
-                    enabled = enabled,
+                    enabled = effectiveEnabled,
                     pressed = isPressed,
                     contentDescription = "Open drop-down list",
                 )
             }
         }
-        if (expanded && enabled && containerSize.width > 0) {
+        if (expanded && effectiveEnabled && containerSize.width > 0) {
             val maxPopupHeightPx = (DropDownItemEstimatedHeight * clampedDropDownVisibleItems(maxVisibleItems))
                 .roundToPx()
             val dismissPopup: () -> Unit = {

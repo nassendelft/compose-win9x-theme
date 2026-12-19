@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xBorder
 import kotlin.time.Duration.Companion.milliseconds
@@ -101,7 +102,7 @@ fun DropDownComboBox(
         expanded = expanded,
         onExpandChange = onExpandChange,
         modifier = modifier,
-        enabled = enabled,
+        enabled = enabled && LocalContentEnabled.current,
         maxVisibleItems = maxVisibleItems,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -185,6 +186,7 @@ fun <T> DropDownComboBox(
         }
     }
 
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     DropDownComboBoxImpl(
         value = textFieldValue,
         onValueChange = { next ->
@@ -204,7 +206,7 @@ fun <T> DropDownComboBox(
             expanded = open
         },
         modifier = modifier,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         maxVisibleItems = maxVisibleItems,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -214,7 +216,7 @@ fun <T> DropDownComboBox(
         cursorBrush = SolidColor(Win9xTheme.colorScheme.windowText),
         popupScrollState = popupScrollState,
         onPreviewTextKeyEvent = { event ->
-            if (!enabled || event.type != KeyEventType.KeyDown) return@DropDownComboBoxImpl false
+            if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@DropDownComboBoxImpl false
             when {
                 isDropDownToggleKey(event) -> {
                     if (!expanded) {

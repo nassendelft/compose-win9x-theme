@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -274,55 +275,61 @@ internal fun DialogBoxBody(
     buttons: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(Win9xMetrics.dialogMargin),
+    val defaultButtonController = remember { DialogDefaultButtonController() }
+    CompositionLocalProvider(
+        LocalDialogDefaultButtonController provides defaultButtonController,
+        LocalSelectAllTextOnFocus provides true,
     ) {
-        when (buttonPlacement) {
-            DialogButtonPlacement.Bottom -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    content = content,
-                )
-                Spacer(Modifier.height(Win9xMetrics.dialogMargin))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = buttonsArrangement,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    buttons()
-                }
-            }
-
-            DialogButtonPlacement.Trailing -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Win9xMetrics.dialogMargin),
-                    verticalAlignment = Alignment.Top,
-                ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Win9xMetrics.dialogMargin),
+        ) {
+            when (buttonPlacement) {
+                DialogButtonPlacement.Bottom -> {
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         content = content,
                     )
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(Win9xMetrics.controlSpacing),
-                        horizontalAlignment = Alignment.End,
+                    Spacer(Modifier.height(Win9xMetrics.dialogMargin))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = buttonsArrangement,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         buttons()
                     }
                 }
-            }
-        }
 
-        if (unfolded && unfoldedContent != null) {
-            Spacer(Modifier.height(Win9xMetrics.dialogMargin))
-            HorizontalDivider(Modifier.fillMaxWidth())
-            Spacer(Modifier.height(Win9xMetrics.dialogMargin))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                content = unfoldedContent,
-            )
+                DialogButtonPlacement.Trailing -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Win9xMetrics.dialogMargin),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            content = content,
+                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(Win9xMetrics.controlSpacing),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            buttons()
+                        }
+                    }
+                }
+            }
+
+            if (unfolded && unfoldedContent != null) {
+                Spacer(Modifier.height(Win9xMetrics.dialogMargin))
+                HorizontalDivider(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(Win9xMetrics.dialogMargin))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = unfoldedContent,
+                )
+            }
         }
     }
 }

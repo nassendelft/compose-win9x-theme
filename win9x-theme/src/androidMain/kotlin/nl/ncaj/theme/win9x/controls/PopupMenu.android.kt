@@ -1,6 +1,7 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
@@ -15,18 +16,23 @@ actual fun PopupMenu(
     onMenuBarNavigate: ((Int) -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
-    val positionProvider = remember(offset) { ClampedContextMenuPositionProvider(offset) }
+    val viewportContext = remember(offset) { MenuViewportContext() }
+    val positionProvider = remember(offset, viewportContext) {
+        ClampedContextMenuPositionProvider(offset, viewportContext)
+    }
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismissRequested,
         content = {
-            Menu(
-                state = menuState,
-                onDismissRequested = onDismissRequested,
-                onMenuBarNavigate = onMenuBarNavigate,
-                requestFocusOnAppear = true,
-                content = menu,
-            )
+            CompositionLocalProvider(LocalMenuViewportContext provides viewportContext) {
+                Menu(
+                    state = menuState,
+                    onDismissRequested = onDismissRequested,
+                    onMenuBarNavigate = onMenuBarNavigate,
+                    requestFocusOnAppear = true,
+                    content = menu,
+                )
+            }
         },
         properties = PopupProperties(
             focusable = true,

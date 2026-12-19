@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
@@ -26,6 +30,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.vector.ArrowDown
 import nl.ncaj.theme.win9x.vector.Icons
@@ -47,6 +52,41 @@ internal fun stepSpinValue(
     return range.first + (next - range.first).mod(span)
 }
 
+/**
+ * Returns `true` if [raw] is a valid intermediate numeric edit string for [range], allowing
+ * empty text, a leading minus sign (when [range] permits negative values), and in-progress
+ * multi-digit numbers that may temporarily fall outside [range] until committed.
+ */
+internal fun isIntermediateSpinInput(
+    raw: String,
+    range: IntRange,
+): Boolean {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return true
+    val allowNegative = !range.isEmpty() && range.first < 0
+    val digits = when {
+        trimmed.startsWith('-') -> if (allowNegative) trimmed.drop(1) else return false
+        trimmed.startsWith('+') -> trimmed.drop(1)
+        else -> trimmed
+    }
+    if (digits.isEmpty()) return true
+    return digits.all { it in '0'..'9' }
+}
+
+/**
+ * Parses and clamps [raw] into [range], falling back to [fallback] (also clamped) when [raw]
+ * cannot be parsed as an integer.
+ */
+internal fun commitSpinInput(
+    raw: String,
+    fallback: Int,
+    range: IntRange,
+): Int {
+    if (range.isEmpty()) return fallback
+    val parsed = raw.trim().toIntOrNull()
+    return (parsed ?: fallback).coerceIn(range.first, range.last)
+}
+
 @Composable
 fun SpinBox(
     value: Int,
@@ -57,25 +97,68 @@ fun SpinBox(
     wrapAround: Boolean = false,
     enabled: Boolean = true,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val sanitizedStep = step.coerceAtLeast(1)
+    var text by remember { mutableStateOf(value.toString()) }
+    var wasFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(value) {
+        if (!wasFocused || text.trim().toIntOrNull() != value) {
+            text = value.toString()
+        }
+    }
+
+    fun commitText(): Int {
+        val committed = commitSpinInput(raw = text, fallback = value, range = range)
+        text = committed.toString()
+        if (committed != value) {
+            onValueChange(committed)
+        }
+        return committed
+    }
+
     SpinBox(
-        value = value.toString(),
-        modifier = modifier,
-        enabled = enabled,
+        value = text,
+        modifier = modifier
+            .onFocusChanged { focusState ->
+                if (wasFocused && !focusState.isFocused) {
+                    commitText()
+                }
+                wasFocused = focusState.isFocused
+            }
+            .onPreviewKeyEvent { event ->
+                if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (event.key == Key.Enter || event.key == Key.NumPadEnter) {
+                    commitText()
+                    false
+                } else {
+                    false
+                }
+            },
+        enabled = effectiveEnabled,
         onValueChange = { raw ->
-            val trimmed = raw.trim()
-            val parsed = trimmed.toIntOrNull()
-            if (parsed != null && !range.isEmpty()) {
-                onValueChange(parsed.coerceIn(range.first, range.last))
-            } else if (trimmed.isEmpty() && !range.isEmpty()) {
-                onValueChange(range.first)
+            if (!isIntermediateSpinInput(raw, range)) return@SpinBox
+            text = raw
+            val parsed = raw.trim().toIntOrNull()
+            if (parsed != null && !range.isEmpty() && parsed in range && parsed != value) {
+                onValueChange(parsed)
             }
         },
         onIncrease = {
-            onValueChange(stepSpinValue(value, sanitizedStep, range, wrapAround))
+            val base = commitSpinInput(raw = text, fallback = value, range = range)
+            val next = stepSpinValue(base, sanitizedStep, range, wrapAround)
+            text = next.toString()
+            if (next != value) {
+                onValueChange(next)
+            }
         },
         onDecrease = {
-            onValueChange(stepSpinValue(value, -sanitizedStep, range, wrapAround))
+            val base = commitSpinInput(raw = text, fallback = value, range = range)
+            val next = stepSpinValue(base, -sanitizedStep, range, wrapAround)
+            text = next.toString()
+            if (next != value) {
+                onValueChange(next)
+            }
         },
     )
 }
@@ -89,6 +172,7 @@ fun SpinBox(
     onIncrease: () -> Unit,
     onDecrease: () -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val textBoxFocusRequester = remember { FocusRequester() }
 
     TextBox(
@@ -97,7 +181,7 @@ fun SpinBox(
         modifier = modifier
             .focusRequester(textBoxFocusRequester)
             .onPreviewKeyEvent { event ->
-                if (!enabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (!effectiveEnabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionUp -> {
                         onIncrease()
@@ -112,19 +196,19 @@ fun SpinBox(
                     else -> false
                 }
             },
-        enabled = enabled,
+        enabled = effectiveEnabled,
         singleLine = true,
         trailingCommandButton = {
             Column {
                 SpinArrowButton(
                     rotationDegrees = 180f,
-                    enabled = enabled,
+                    enabled = effectiveEnabled,
                     onPressStart = { textBoxFocusRequester.requestFocus() },
                     onStep = onIncrease,
                 )
                 SpinArrowButton(
                     rotationDegrees = 0f,
-                    enabled = enabled,
+                    enabled = effectiveEnabled,
                     onPressStart = { textBoxFocusRequester.requestFocus() },
                     onStep = onDecrease,
                 )

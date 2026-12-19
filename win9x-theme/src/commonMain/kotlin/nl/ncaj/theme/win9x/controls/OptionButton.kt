@@ -192,6 +192,7 @@ fun OptionButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     label: @Composable BoxScope.() -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val focusRequester = remember { FocusRequester() }
     val groupState = LocalOptionButtonGroup.current
@@ -199,7 +200,7 @@ fun OptionButton(
     val colorScheme = Win9xTheme.colorScheme
     val visual = resolveOptionButtonVisualState(
         selected = selected,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         isPressed = isPressed,
         colorScheme = colorScheme,
     )
@@ -207,14 +208,14 @@ fun OptionButton(
     val entry = remember(entryId) {
         OptionButtonEntry(
             id = entryId,
-            enabled = enabled,
+            enabled = effectiveEnabled,
             selected = selected,
             onSelect = onClick,
         )
     }
 
     SideEffect {
-        entry.enabled = enabled
+        entry.enabled = effectiveEnabled
         entry.selected = selected
         entry.onSelect = onClick
     }
@@ -225,7 +226,7 @@ fun OptionButton(
             onDispose { groupState.unregister(entry) }
         }
         LaunchedEffect(groupState.pendingFocusId) {
-            if (groupState.pendingFocusId == entryId && enabled) {
+            if (groupState.pendingFocusId == entryId && effectiveEnabled) {
                 focusRequester.requestFocus()
                 groupState.pendingFocusId = null
             }
@@ -238,7 +239,7 @@ fun OptionButton(
         }
     }
 
-    RegisterMnemonic(mnemonic = mnemonic, enabled = enabled) {
+    RegisterMnemonic(mnemonic = mnemonic, enabled = effectiveEnabled) {
         if (groupState != null) {
             groupState.requestOptionFocus(entryId)
         } else {
@@ -256,7 +257,7 @@ fun OptionButton(
                 }
             }
             .focusProperties {
-                canFocus = enabled && groupState.isTabStop(entryId)
+                canFocus = effectiveEnabled && groupState.isTabStop(entryId)
             }
     } else {
         Modifier
@@ -268,7 +269,7 @@ fun OptionButton(
             .semantics { this.selected = selected }
             .win9xClickable(
                 interactionSource = interactionSource,
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 indication = null,
                 role = Role.RadioButton,
                 focusRequester = focusRequester,

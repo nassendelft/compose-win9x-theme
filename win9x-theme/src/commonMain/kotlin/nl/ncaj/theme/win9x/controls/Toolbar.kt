@@ -4,11 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +46,7 @@ import nl.ncaj.theme.win9x.buttonNormalBorder
 import nl.ncaj.theme.win9x.buttonPressedBorder
 import nl.ncaj.theme.win9x.checkeredBackground
 import nl.ncaj.theme.win9x.focusDashIndication
+import nl.ncaj.theme.win9x.win9xBorder
 import nl.ncaj.theme.win9x.win9xClickable
 
 /** Standard Windows 9x toolbar button dimensions. */
@@ -59,7 +62,45 @@ enum class ToolbarButtonSize(
     Large(buttonWidth = 32.dp, buttonHeight = 30.dp, iconSize = 24.dp),
 }
 
+/** Visual button chrome style for a [Toolbar]. */
+enum class ToolbarStyle {
+    /** Classic Windows 95 always-raised 3D buttons. */
+    Raised,
+
+    /** Windows 98 / IE4 flat hot-tracked buttons (`TBSTYLE_FLAT`): flat at rest, 1px raised bevel on hover, 1px sunken bevel when pressed or toggled on. */
+    Flat,
+}
+
+internal enum class ToolbarButtonBorderKind {
+    None,
+    Raised3D,
+    Pressed3D,
+    FlatHotRaised,
+    FlatSunken,
+}
+
+internal fun resolveToolbarButtonBorderKind(
+    style: ToolbarStyle,
+    enabled: Boolean,
+    isHovered: Boolean,
+    isPressedOrChecked: Boolean,
+): ToolbarButtonBorderKind = when (style) {
+    ToolbarStyle.Raised -> if (isPressedOrChecked) {
+        ToolbarButtonBorderKind.Pressed3D
+    } else {
+        ToolbarButtonBorderKind.Raised3D
+    }
+
+    ToolbarStyle.Flat -> when {
+        isPressedOrChecked -> ToolbarButtonBorderKind.FlatSunken
+        enabled && isHovered -> ToolbarButtonBorderKind.FlatHotRaised
+        else -> ToolbarButtonBorderKind.None
+    }
+}
+
 val LocalToolbarButtonSize = compositionLocalOf { ToolbarButtonSize.Small }
+
+val LocalToolbarStyle = compositionLocalOf { ToolbarStyle.Raised }
 
 internal val LocalToolbarOrientation = compositionLocalOf { Orientation.Horizontal }
 
@@ -67,16 +108,19 @@ internal val LocalToolbarHoverDescriptionHandler = compositionLocalOf<((String?)
 
 /**
  * Windows 9x toolbar container grouping [ToolbarButton], [ToolbarToggleButton],
- * [ToolbarExclusiveGroup], and [ToolbarDivider] controls with shared hover tooltip handoff
- * and optional status-bar hover description reporting.
+ * [ToolbarExclusiveGroup], and [ToolbarDivider] controls with shared hover tooltip handoff,
+ * optional status-bar hover description reporting, Windows 98 `TBSTYLE_FLAT` hot-tracking via
+ * [style], and an optional Windows 98 Rebar double-line drag gripper via [showGripper].
  */
 @Composable
 fun Toolbar(
     modifier: Modifier = Modifier,
     buttonSize: ToolbarButtonSize = ToolbarButtonSize.Small,
+    style: ToolbarStyle = ToolbarStyle.Raised,
     orientation: Orientation = Orientation.Horizontal,
     showTopDivider: Boolean = true,
     showBottomDivider: Boolean = true,
+    showGripper: Boolean = false,
     tooltipGroupState: TooltipGroupState = rememberTooltipGroupState(),
     onHoverDescriptionChange: ((String?) -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -87,6 +131,7 @@ fun Toolbar(
     TooltipGroup(state = tooltipGroupState, modifier = modifier) {
         CompositionLocalProvider(
             LocalToolbarButtonSize provides buttonSize,
+            LocalToolbarStyle provides style,
             LocalToolbarOrientation provides orientation,
             LocalToolbarHoverDescriptionHandler provides { desc -> currentHoverHandler?.invoke(desc) },
         ) {
@@ -107,6 +152,10 @@ fun Toolbar(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (showGripper) {
+                            ToolbarGripper(buttonSize = buttonSize)
+                            Spacer(Modifier.width(2.dp))
+                        }
                         content()
                     }
                     if (showBottomDivider) {
@@ -128,6 +177,10 @@ fun Toolbar(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        if (showGripper) {
+                            ToolbarGripper(buttonSize = buttonSize)
+                            Spacer(Modifier.height(2.dp))
+                        }
                         content()
                     }
                     if (showBottomDivider) {
@@ -135,6 +188,137 @@ fun Toolbar(
                         Box(Modifier.fillMaxHeight().width(1.dp).background(colorScheme.buttonHighlight))
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Windows 98 / IE4 Coolbar / Rebar container hosting stacked [RebarBand] rows separated by etched
+ * horizontal band dividers.
+ */
+@Composable
+fun Rebar(
+    modifier: Modifier = Modifier,
+    style: ToolbarStyle = ToolbarStyle.Flat,
+    buttonSize: ToolbarButtonSize = ToolbarButtonSize.Small,
+    showTopDivider: Boolean = true,
+    showBottomDivider: Boolean = true,
+    tooltipGroupState: TooltipGroupState = rememberTooltipGroupState(),
+    onHoverDescriptionChange: ((String?) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    val currentHoverHandler by rememberUpdatedState(onHoverDescriptionChange)
+
+    TooltipGroup(state = tooltipGroupState, modifier = modifier) {
+        CompositionLocalProvider(
+            LocalToolbarButtonSize provides buttonSize,
+            LocalToolbarStyle provides style,
+            LocalToolbarOrientation provides Orientation.Horizontal,
+            LocalToolbarHoverDescriptionHandler provides { desc -> currentHoverHandler?.invoke(desc) },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colorScheme.buttonFace),
+            ) {
+                if (showTopDivider) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonShadow))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonHighlight))
+                }
+                content()
+                if (showBottomDivider) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonShadow))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonHighlight))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Single band row inside a [Rebar] featuring a classic double-line gripper bar and optional
+ * bottom etched band separator.
+ */
+@Composable
+fun RebarBand(
+    modifier: Modifier = Modifier,
+    showGripper: Boolean = true,
+    showBottomDivider: Boolean = false,
+    buttonSize: ToolbarButtonSize = LocalToolbarButtonSize.current,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showGripper) {
+                ToolbarGripper(buttonSize = buttonSize)
+                Spacer(Modifier.width(2.dp))
+            }
+            content()
+        }
+        if (showBottomDivider) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonShadow))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colorScheme.buttonHighlight))
+        }
+    }
+}
+
+/**
+ * Classic Windows 98 double-line raised gripper handle for toolbars and rebar bands.
+ */
+@Composable
+fun ToolbarGripper(
+    modifier: Modifier = Modifier,
+    buttonSize: ToolbarButtonSize = LocalToolbarButtonSize.current,
+    orientation: Orientation = LocalToolbarOrientation.current,
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    if (orientation == Orientation.Horizontal) {
+        Row(
+            modifier = modifier.height(buttonSize.buttonHeight - 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.buttonFace)
+                        .win9xBorder(
+                            outerStartTop = colorScheme.buttonHighlight,
+                            outerEndBottom = colorScheme.buttonShadow,
+                            borderWidth = Win9xTheme.singleBorderWidthPx,
+                        ),
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier.width(buttonSize.buttonWidth - 2.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .height(3.dp)
+                        .fillMaxWidth()
+                        .background(colorScheme.buttonFace)
+                        .win9xBorder(
+                            outerStartTop = colorScheme.buttonHighlight,
+                            outerEndBottom = colorScheme.buttonShadow,
+                            borderWidth = Win9xTheme.singleBorderWidthPx,
+                        ),
+                )
             }
         }
     }
@@ -180,6 +364,27 @@ fun ToolbarIcon(
     }
 }
 
+@Composable
+private fun Modifier.toolbarButtonBorder(kind: ToolbarButtonBorderKind): Modifier {
+    val colorScheme = Win9xTheme.colorScheme
+    return when (kind) {
+        ToolbarButtonBorderKind.None -> this
+        ToolbarButtonBorderKind.Raised3D -> this.buttonNormalBorder()
+        ToolbarButtonBorderKind.Pressed3D -> this.buttonPressedBorder()
+        ToolbarButtonBorderKind.FlatHotRaised -> this.win9xBorder(
+            outerStartTop = colorScheme.buttonHighlight,
+            outerEndBottom = colorScheme.buttonShadow,
+            borderWidth = Win9xTheme.singleBorderWidthPx,
+        )
+
+        ToolbarButtonBorderKind.FlatSunken -> this.win9xBorder(
+            outerStartTop = colorScheme.buttonShadow,
+            outerEndBottom = colorScheme.buttonHighlight,
+            borderWidth = Win9xTheme.singleBorderWidthPx,
+        )
+    }
+}
+
 /**
  * Command button for use inside a [Toolbar].
  */
@@ -191,13 +396,22 @@ fun ToolbarButton(
     tooltip: String? = null,
     description: String? = tooltip,
     buttonSize: ToolbarButtonSize = LocalToolbarButtonSize.current,
+    style: ToolbarStyle = LocalToolbarStyle.current,
     focusable: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
     val focusRequester = remember { FocusRequester() }
-    val activePressed = enabled && isPressed
+    val activePressed = effectiveEnabled && isPressed
+    val borderKind = resolveToolbarButtonBorderKind(
+        style = style,
+        enabled = effectiveEnabled,
+        isHovered = isHovered,
+        isPressedOrChecked = activePressed,
+    )
     val hoverHandler = LocalToolbarHoverDescriptionHandler.current
     val currentDescription by rememberUpdatedState(description)
 
@@ -218,13 +432,10 @@ fun ToolbarButton(
             modifier = Modifier
                 .size(width = buttonSize.buttonWidth, height = buttonSize.buttonHeight)
                 .background(Win9xTheme.colorScheme.buttonFace)
-                .then(
-                    if (activePressed) Modifier.buttonPressedBorder()
-                    else Modifier.buttonNormalBorder(),
-                )
+                .toolbarButtonBorder(borderKind)
                 .win9xClickable(
                     interactionSource = interactionSource,
-                    enabled = enabled,
+                    enabled = effectiveEnabled,
                     indication = null,
                     role = Role.Button,
                     focusRequester = if (focusable) focusRequester else null,
@@ -238,7 +449,7 @@ fun ToolbarButton(
                 )
                 .then(if (activePressed) Modifier.offset(1.dp, 1.dp) else Modifier),
         ) {
-            CompositionLocalProvider(LocalContentEnabled provides enabled) {
+            CompositionLocalProvider(LocalContentEnabled provides effectiveEnabled) {
                 content()
             }
         }
@@ -257,6 +468,7 @@ fun ToolbarToggleButton(
     tooltip: String? = null,
     description: String? = tooltip,
     buttonSize: ToolbarButtonSize = LocalToolbarButtonSize.current,
+    style: ToolbarStyle = LocalToolbarStyle.current,
     focusable: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
@@ -269,6 +481,7 @@ fun ToolbarToggleButton(
         tooltip = tooltip,
         description = description,
         buttonSize = buttonSize,
+        style = style,
         focusable = focusable,
         interactionSource = interactionSource,
         content = content,
@@ -287,13 +500,22 @@ fun ToolbarToggleButton(
     tooltip: String? = null,
     description: String? = tooltip,
     buttonSize: ToolbarButtonSize = LocalToolbarButtonSize.current,
+    style: ToolbarStyle = LocalToolbarStyle.current,
     focusable: Boolean = false,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
     val focusRequester = remember { FocusRequester() }
-    val visual = resolveOptionSetVisualState(state = state, enabled = enabled, isPressed = isPressed)
+    val visual = resolveOptionSetVisualState(state = state, enabled = effectiveEnabled, isPressed = isPressed)
+    val borderKind = resolveToolbarButtonBorderKind(
+        style = style,
+        enabled = effectiveEnabled,
+        isHovered = isHovered,
+        isPressedOrChecked = visual.showPressedBorder,
+    )
     val hoverHandler = LocalToolbarHoverDescriptionHandler.current
     val currentDescription by rememberUpdatedState(description)
     val semanticsState = when (state) {
@@ -328,14 +550,11 @@ fun ToolbarToggleButton(
                         Modifier.background(Win9xTheme.colorScheme.buttonFace)
                     },
                 )
-                .then(
-                    if (visual.showPressedBorder) Modifier.buttonPressedBorder()
-                    else Modifier.buttonNormalBorder(),
-                )
+                .toolbarButtonBorder(borderKind)
                 .semantics { toggleableState = semanticsState }
                 .win9xClickable(
                     interactionSource = interactionSource,
-                    enabled = enabled,
+                    enabled = effectiveEnabled,
                     indication = null,
                     role = Role.Button,
                     focusRequester = if (focusable) focusRequester else null,
