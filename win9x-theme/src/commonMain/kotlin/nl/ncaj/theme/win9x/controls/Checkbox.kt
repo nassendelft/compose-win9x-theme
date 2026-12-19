@@ -172,38 +172,12 @@ fun Checkbox(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(13.dp)
-                .then(
-                    if (flat) {
-                        Modifier
-                            .flatControlBorder()
-                            .padding(Win9xTheme.singleBorderWidthDp)
-                    } else {
-                        Modifier.sunkenBorder()
-                    }
-                )
-                .then(
-                    if (visual.showCheckeredBackground) {
-                        Modifier.checkeredBackground(
-                            colorScheme.buttonFace,
-                            colorScheme.buttonHighlight,
-                        )
-                    } else {
-                        Modifier.background(visual.backgroundColor)
-                    }
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            visual.checkmarkColor?.let { checkmarkColor ->
-                Image(
-                    painter = rememberVectorPainter(Icons.Checkmark),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(checkmarkColor),
-                )
-            }
-        }
+        CheckboxBox(
+            state = state,
+            enabled = effectiveEnabled,
+            isPressed = isPressed,
+            flat = flat,
+        )
         Spacer(modifier = Modifier.width(6.dp))
         Box(
             modifier = Modifier
@@ -213,6 +187,56 @@ fun Checkbox(
             CompositionLocalProvider(LocalContentEnabled provides visual.contentEnabled) {
                 label()
             }
+        }
+    }
+}
+
+@Composable
+internal fun CheckboxBox(
+    state: CheckboxState,
+    enabled: Boolean,
+    isPressed: Boolean,
+    modifier: Modifier = Modifier,
+    flat: Boolean = false,
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    val visual = resolveCheckboxVisualState(
+        state = state,
+        enabled = enabled,
+        isPressed = isPressed,
+        colorScheme = colorScheme,
+    )
+
+    Box(
+        modifier = modifier
+            .size(13.dp)
+            .then(
+                if (flat) {
+                    Modifier
+                        .flatControlBorder()
+                        .padding(Win9xTheme.singleBorderWidthDp)
+                } else {
+                    Modifier.sunkenBorder()
+                }
+            )
+            .then(
+                if (visual.showCheckeredBackground) {
+                    Modifier.checkeredBackground(
+                        colorScheme.buttonFace,
+                        colorScheme.buttonHighlight,
+                    )
+                } else {
+                    Modifier.background(visual.backgroundColor)
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        visual.checkmarkColor?.let { checkmarkColor ->
+            Image(
+                painter = rememberVectorPainter(Icons.Checkmark),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(checkmarkColor),
+            )
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import nl.ncaj.theme.win9x.ColorScheme
@@ -657,65 +659,93 @@ private fun TextBoxDecorationBox(
                 }
             }
         } else {
-            Layout(
-                modifier = Modifier
-                    .background(visual.backgroundColor)
-                    .then(borderModifier),
-                content = {
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 100.dp)
-                            .padding(4.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        innerTextField()
-                    }
-                    if (trailingCommandButton != null) {
-                        Box(
-                            modifier = Modifier.win9xPointerHoverIcon(pointerScheme.arrow),
-                        ) {
-                            trailingCommandButton()
-                        }
-                    }
-                },
-            ) { measurables, constraints ->
-                val trailingPlaceable = if (measurables.size > 1) {
-                    measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-                } else {
-                    null
-                }
-                val trailingWidth = trailingPlaceable?.width ?: 0
-                val maxTextWidth = if (constraints.hasBoundedWidth) {
-                    (constraints.maxWidth - trailingWidth).coerceAtLeast(0)
-                } else {
-                    Constraints.Infinity
-                }
-                val minTextWidth = (constraints.minWidth - trailingWidth)
-                    .coerceAtLeast(0)
-                    .coerceAtMost(maxTextWidth)
-                val textPlaceable = measurables[0].measure(
-                    constraints.copy(
-                        minWidth = minTextWidth,
-                        maxWidth = maxTextWidth,
-                        minHeight = 0,
-                    ),
-                )
-                val totalWidth = (textPlaceable.width + trailingWidth)
-                    .coerceIn(constraints.minWidth, constraints.maxWidth)
-                val totalHeight = max(textPlaceable.height, trailingPlaceable?.height ?: 0)
-                    .coerceIn(constraints.minHeight, constraints.maxHeight)
-                layout(totalWidth, totalHeight) {
-                    val textY = (totalHeight - textPlaceable.height) / 2
-                    textPlaceable.placeRelative(0, textY)
-                    if (trailingPlaceable != null) {
-                        val trailingY = (totalHeight - trailingPlaceable.height) / 2
-                        trailingPlaceable.placeRelative(totalWidth - trailingPlaceable.width, trailingY)
-                    }
-                }
-            }
+            InputBoxFrame(
+                visual = visual,
+                trailingCommandButton = trailingCommandButton,
+                content = innerTextField,
+            )
         }
 
         contextMenu()
+    }
+}
+
+/**
+ * Shared Windows 9x sunken (or read-only) input box frame with an optional embedded trailing
+ * command control (such as [SpinUpDownButtons] or [DropDownTriggerButton]).
+ */
+@Composable
+internal fun InputBoxFrame(
+    visual: TextBoxVisualState,
+    modifier: Modifier = Modifier,
+    minContentWidth: Dp = 100.dp,
+    contentPadding: PaddingValues = PaddingValues(4.dp),
+    contentAlignment: Alignment = Alignment.CenterStart,
+    trailingCommandButton: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val pointerScheme = Win9xTheme.pointerScheme
+    val borderModifier = if (visual.useReadOnlyBorder) {
+        Modifier.readOnlyBorder()
+    } else {
+        Modifier.sunkenBorder()
+    }
+
+    Layout(
+        modifier = modifier
+            .background(visual.backgroundColor)
+            .then(borderModifier),
+        content = {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = minContentWidth)
+                    .padding(contentPadding),
+                contentAlignment = contentAlignment,
+            ) {
+                content()
+            }
+            if (trailingCommandButton != null) {
+                Box(
+                    modifier = Modifier.win9xPointerHoverIcon(pointerScheme.arrow),
+                ) {
+                    trailingCommandButton()
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val trailingPlaceable = if (measurables.size > 1) {
+            measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        } else {
+            null
+        }
+        val trailingWidth = trailingPlaceable?.width ?: 0
+        val maxContentWidth = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - trailingWidth).coerceAtLeast(0)
+        } else {
+            Constraints.Infinity
+        }
+        val minContentWidthPx = (constraints.minWidth - trailingWidth)
+            .coerceAtLeast(0)
+            .coerceAtMost(maxContentWidth)
+        val contentPlaceable = measurables[0].measure(
+            constraints.copy(
+                minWidth = minContentWidthPx,
+                maxWidth = maxContentWidth,
+                minHeight = 0,
+            ),
+        )
+        val totalWidth = (contentPlaceable.width + trailingWidth)
+            .coerceIn(constraints.minWidth, constraints.maxWidth)
+        val totalHeight = max(contentPlaceable.height, trailingPlaceable?.height ?: 0)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(totalWidth, totalHeight) {
+            val contentY = (totalHeight - contentPlaceable.height) / 2
+            contentPlaceable.placeRelative(0, contentY)
+            if (trailingPlaceable != null) {
+                val trailingY = (totalHeight - trailingPlaceable.height) / 2
+                trailingPlaceable.placeRelative(totalWidth - trailingPlaceable.width, trailingY)
+            }
+        }
     }
 }
 

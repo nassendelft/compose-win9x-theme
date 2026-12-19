@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.LayoutScopeMarker
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -181,6 +182,9 @@ class MenuBarScope internal constructor() {
 fun MenuBar(
     modifier: Modifier = Modifier,
     state: MenuBarState = rememberMenuBarState(),
+    mdiState: MdiState? = null,
+    onMdiChildClose: ((Any) -> Unit)? = null,
+    mdiChildIcon: (@Composable (MdiChildWindowState) -> Unit)? = null,
     content: MenuBarScope.() -> Unit,
 ) {
     val scope = MenuBarScope().apply(content)
@@ -188,6 +192,9 @@ fun MenuBar(
     val enabledIndices = entries.mapIndexedNotNull { index, entry -> if (entry.enabled) index else null }
     val currentEnabledIndices by rememberUpdatedState(enabledIndices)
     val currentEntries by rememberUpdatedState(entries)
+
+    val maximizedChild = mdiState?.maximizedChild
+    var mdiSystemMenuOpen by remember(maximizedChild?.id) { mutableStateOf(false) }
 
     val titleBounds = remember { mutableMapOf<Int, Rect>() }
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -212,6 +219,9 @@ fun MenuBar(
     }
 
     LaunchedEffect(state.activeIndex, state.isMenuOpen) {
+        if (state.isMenuOpen) {
+            mdiSystemMenuOpen = false
+        }
         if (state.activeIndex != null && !state.isMenuOpen) {
             focusRequester.requestFocus()
         }
@@ -348,6 +358,32 @@ fun MenuBar(
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (maximizedChild != null) {
+                val closeMaximized = {
+                    if (maximizedChild.closeEnabled) {
+                        onMdiChildClose?.invoke(maximizedChild.id) ?: mdiState.close(maximizedChild.id)
+                    }
+                }
+                Box(modifier = Modifier.padding(start = 2.dp, end = 4.dp)) {
+                    MdiIconTriggerSlot(
+                        onClick = {
+                            state.closeMenu()
+                            mdiSystemMenuOpen = !mdiSystemMenuOpen
+                        },
+                        onDoubleClick = {
+                            mdiSystemMenuOpen = false
+                            closeMaximized()
+                        },
+                        icon = {
+                            if (mdiChildIcon != null) {
+                                mdiChildIcon(maximizedChild)
+                            } else {
+                                MdiDefaultDocumentMiniIcon()
+                            }
+                        },
+                    )
+                }
+            }
             entries.forEachIndexed { index, entry ->
                 val isTitleSelected = state.activeIndex == index
                 Box(
@@ -379,7 +415,45 @@ fun MenuBar(
                     )
                 }
             }
+            if (maximizedChild != null) {
+                Spacer(Modifier.weight(1f))
+                MdiMenuBarMergedControls(
+                    child = maximizedChild,
+                    onMinimize = {
+                        mdiSystemMenuOpen = false
+                        mdiState.minimize(maximizedChild.id)
+                    },
+                    onRestore = {
+                        mdiSystemMenuOpen = false
+                        mdiState.restore(maximizedChild.id)
+                    },
+                    onClose = {
+                        mdiSystemMenuOpen = false
+                        if (maximizedChild.closeEnabled) {
+                            onMdiChildClose?.invoke(maximizedChild.id) ?: mdiState.close(maximizedChild.id)
+                        }
+                    },
+                )
+            }
         }
+        }
+
+        if (mdiSystemMenuOpen && maximizedChild != null) {
+            Box {
+                MdiChildSystemPopupMenu(
+                    child = maximizedChild,
+                    offset = IntOffset.Zero,
+                    onDismiss = { mdiSystemMenuOpen = false },
+                    onRestore = { mdiState.restore(maximizedChild.id) },
+                    onMinimize = { mdiState.minimize(maximizedChild.id) },
+                    onMaximize = { mdiState.maximize(maximizedChild.id) },
+                    onClose = {
+                        if (maximizedChild.closeEnabled) {
+                            onMdiChildClose?.invoke(maximizedChild.id) ?: mdiState.close(maximizedChild.id)
+                        }
+                    },
+                )
+            }
         }
 
         val openIndex = state.activeIndex

@@ -1,6 +1,5 @@
 package nl.ncaj.theme.win9x.controls
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -9,7 +8,6 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -24,13 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -45,7 +40,6 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -58,8 +52,6 @@ import nl.ncaj.theme.win9x.ColorScheme
 import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.checkeredBackground
-import nl.ncaj.theme.win9x.vector.ArrowDown
-import nl.ncaj.theme.win9x.vector.Icons
 import nl.ncaj.theme.win9x.win9xBorder
 import nl.ncaj.theme.win9x.win9xAutoRepeatPress
 import nl.ncaj.theme.win9x.windowBorder
@@ -925,7 +917,6 @@ private fun ScrollbarArrowButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val borders = innerButtonBorders()
-    val arrowPainter = rememberVectorPainter(Icons.ArrowDown)
 
     Box(
         contentAlignment = Alignment.Center,
@@ -939,34 +930,12 @@ private fun ScrollbarArrowButton(
                 onStep = onStep,
             ),
     ) {
-        val pressOffset = if (isPressed && enabled) 1.dp else 0.dp
-        if (enabled) {
-            Image(
-                painter = arrowPainter,
-                contentDescription = contentDescription,
-                colorFilter = ColorFilter.tint(colorScheme.buttonText),
-                modifier = Modifier
-                    .offset(x = pressOffset, y = pressOffset)
-                    .rotate(rotationDegrees),
-            )
-        } else {
-            Box(contentAlignment = Alignment.Center) {
-                Image(
-                    painter = arrowPainter,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(colorScheme.buttonHighlight),
-                    modifier = Modifier
-                        .offset { IntOffset(1.dp.roundToPx(), 1.dp.roundToPx()) }
-                        .rotate(rotationDegrees),
-                )
-                Image(
-                    painter = arrowPainter,
-                    contentDescription = contentDescription,
-                    colorFilter = ColorFilter.tint(colorScheme.grayText),
-                    modifier = Modifier.rotate(rotationDegrees),
-                )
-            }
-        }
+        EngravedArrow(
+            enabled = enabled,
+            pressed = isPressed,
+            rotationDegrees = rotationDegrees,
+            contentDescription = contentDescription,
+        )
     }
 }
 

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -72,6 +75,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -121,9 +125,10 @@ internal fun clampedDropDownVisibleItems(maxVisibleItems: Int): Int =
     maxVisibleItems.coerceIn(3, 8)
 
 @Composable
-internal fun EngravedArrowDown(
+internal fun EngravedArrow(
     enabled: Boolean,
     pressed: Boolean,
+    rotationDegrees: Float = 0f,
     contentDescription: String? = null,
 ) {
     val colorScheme = Win9xTheme.colorScheme
@@ -136,7 +141,8 @@ internal fun EngravedArrowDown(
             colorFilter = ColorFilter.tint(colorScheme.buttonText),
             modifier = Modifier
                 .wrapContentSize()
-                .offset(x = pressOffset, y = pressOffset),
+                .offset(x = pressOffset, y = pressOffset)
+                .rotate(rotationDegrees),
         )
     } else {
         Box(contentAlignment = Alignment.Center) {
@@ -146,14 +152,188 @@ internal fun EngravedArrowDown(
                 colorFilter = ColorFilter.tint(colorScheme.buttonHighlight),
                 modifier = Modifier
                     .wrapContentSize()
-                    .offset { IntOffset(1.dp.roundToPx(), 1.dp.roundToPx()) },
+                    .offset { IntOffset(1.dp.roundToPx(), 1.dp.roundToPx()) }
+                    .rotate(rotationDegrees),
             )
             Image(
                 painter = painter,
                 contentDescription = contentDescription,
                 colorFilter = ColorFilter.tint(colorScheme.grayText),
-                modifier = Modifier.wrapContentSize(),
+                modifier = Modifier
+                    .wrapContentSize()
+                    .rotate(rotationDegrees),
             )
+        }
+    }
+}
+
+@Composable
+internal fun EngravedArrowDown(
+    enabled: Boolean,
+    pressed: Boolean,
+    contentDescription: String? = null,
+) {
+    EngravedArrow(
+        enabled = enabled,
+        pressed = pressed,
+        rotationDegrees = 0f,
+        contentDescription = contentDescription,
+    )
+}
+
+@Composable
+internal fun DropDownTriggerButton(
+    enabled: Boolean,
+    isPressed: Boolean,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Open drop-down list",
+) {
+    val colorScheme = Win9xTheme.colorScheme
+    val borders = innerButtonBorders()
+    Box(
+        modifier = modifier
+            .width(16.dp)
+            .fillMaxHeight()
+            .background(colorScheme.buttonFace)
+            .win9xBorder(if (enabled && isPressed) borders.pressed else borders.normal),
+        contentAlignment = Alignment.Center,
+    ) {
+        EngravedArrowDown(
+            enabled = enabled,
+            pressed = isPressed,
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+@Composable
+internal fun DropDownTriggerButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    contentDescription: String = "Open drop-down list",
+) {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    DropDownTriggerButton(
+        enabled = enabled,
+        isPressed = isPressed,
+        contentDescription = contentDescription,
+        modifier = modifier
+            .focusProperties { canFocus = false }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+    )
+}
+
+/**
+ * General-purpose Windows 9x sunken drop-down box hosting arbitrary [fieldContent] inside the
+ * closed input frame and arbitrary [popupContent] inside the screen-clamped [DropDownPopup].
+ *
+ * Provides consistent Win9x sunken frame chrome, trailing [DropDownTriggerButton] with
+ * [innerButtonBorders] and engraved disabled arrow, [PopupDismissReopenGuard] so clicking the
+ * trigger while open closes cleanly without reopening, and [DismissOnAnchorMoveEffect].
+ */
+@Composable
+fun DropDownBox(
+    expanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    fieldEnabled: Boolean = enabled,
+    minWidth: Dp = 100.dp,
+    minPopupWidth: Dp = Dp.Unspecified,
+    maxPopupHeight: Dp = 240.dp,
+    popupFocusable: Boolean = true,
+    triggerContentDescription: String = "Open drop-down",
+    onTriggerPress: (() -> Unit)? = null,
+    onPreviewPopupKeyEvent: (KeyEvent) -> Boolean = { false },
+    fieldContent: @Composable RowScope.() -> Unit,
+    popupContent: @Composable (dismiss: () -> Unit) -> Unit,
+) {
+    val effectiveEnabled = enabled && LocalContentEnabled.current
+    val effectiveFieldEnabled = effectiveEnabled && fieldEnabled
+    val colorScheme = Win9xTheme.colorScheme
+    val density = LocalDensity.current
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var anchorPositionInWindow by remember { mutableStateOf(IntOffset.Zero) }
+    var lastDismissMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val triggerInteractionSource = remember { MutableInteractionSource() }
+
+    val dismissPopup: () -> Unit = {
+        lastDismissMark = TimeSource.Monotonic.markNow()
+        onExpandChange(false)
+    }
+
+    val toggleFromTrigger: () -> Unit = {
+        onTriggerPress?.invoke()
+        if (expanded) {
+            onExpandChange(false)
+        } else {
+            val recentlyDismissed = lastDismissMark?.let {
+                it.elapsedNow() < PopupDismissReopenGuard
+            } ?: false
+            if (!recentlyDismissed) {
+                onExpandChange(true)
+            }
+        }
+    }
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minWidth = minWidth)
+                .height(IntrinsicSize.Min)
+                .onGloballyPositioned { coords ->
+                    containerSize = coords.size
+                    anchorPositionInWindow = coords.positionInWindow().round()
+                }
+                .background(if (effectiveEnabled) colorScheme.window else colorScheme.buttonFace)
+                .sunkenBorder(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = true)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = fieldContent,
+            )
+            DropDownTriggerButton(
+                enabled = effectiveFieldEnabled,
+                onClick = toggleFromTrigger,
+                interactionSource = triggerInteractionSource,
+                contentDescription = triggerContentDescription,
+            )
+        }
+
+        if (expanded && effectiveFieldEnabled && containerSize.width > 0) {
+            val minPopupWidthPx = if (minPopupWidth != Dp.Unspecified) {
+                with(density) { minPopupWidth.roundToPx() }
+            } else {
+                0
+            }
+            val popupWidthPx = maxOf(containerSize.width, minPopupWidthPx)
+            val maxPopupHeightPx = with(density) { maxPopupHeight.roundToPx() }
+            DismissOnAnchorMoveEffect(
+                anchorPositionInWindow = anchorPositionInWindow,
+                onDismissRequest = dismissPopup,
+            )
+            DropDownPopup(
+                anchorPositionInWindow = anchorPositionInWindow,
+                anchorWidthPx = popupWidthPx,
+                anchorHeightPx = containerSize.height,
+                maxPopupHeightPx = maxPopupHeightPx,
+                focusable = popupFocusable,
+                onDismissRequest = dismissPopup,
+                onPreviewKeyEvent = onPreviewPopupKeyEvent,
+            ) {
+                popupContent(dismissPopup)
+            }
         }
     }
 }
@@ -221,7 +401,6 @@ fun DropDownListBox(
     var anchorPositionInWindow by remember { mutableStateOf(IntOffset.Zero) }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val borders = innerButtonBorders()
     val popupFocusRequester = remember { FocusRequester() }
     var lastDismissMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     val currentExpanded by rememberUpdatedState(expanded)
@@ -377,20 +556,11 @@ fun DropDownListBox(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .width(16.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.buttonFace)
-                    .win9xBorder(if (effectiveEnabled && isPressed) borders.pressed else borders.normal),
-                contentAlignment = Alignment.Center,
-            ) {
-                EngravedArrowDown(
-                    enabled = effectiveEnabled,
-                    pressed = isPressed,
-                    contentDescription = "Open drop-down list",
-                )
-            }
+            DropDownTriggerButton(
+                enabled = effectiveEnabled,
+                isPressed = isPressed,
+                contentDescription = "Open drop-down list",
+            )
         }
         if (expanded && effectiveEnabled && containerSize.width > 0) {
             val maxPopupHeightPx = (DropDownItemEstimatedHeight * clampedDropDownVisibleItems(maxVisibleItems))

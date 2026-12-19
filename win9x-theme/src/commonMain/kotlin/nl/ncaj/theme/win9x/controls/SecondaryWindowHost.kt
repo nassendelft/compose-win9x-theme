@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +116,8 @@ internal fun clampCenteredDragOffset(
 
 internal const val ModalFlashStepMillis: Long = 70L
 internal const val ModalFlashToggleCount: Int = 6
+
+internal val LocalSecondaryWindowFillHeight = staticCompositionLocalOf { false }
 
 /**
  * Alternates a modal secondary window's active title-bar state between inactive and active when
@@ -352,12 +356,15 @@ internal fun InWindowSecondaryWindowHost(
                 }
                 .onKeyEvent { event -> currentOnKeyEvent?.invoke(event) ?: false },
         ) {
-            Window(
-                modifier = if (currentManualSize != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
-                isActive = effectiveActive,
-                sizeGrip = sizeGripComposable,
-                fillContentHeight = currentManualSize != null,
-                minHeight = minHeight,
+            CompositionLocalProvider(
+                LocalSecondaryWindowFillHeight provides (currentManualSize != null),
+            ) {
+                Window(
+                    modifier = if (currentManualSize != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                    isActive = effectiveActive,
+                    sizeGrip = sizeGripComposable,
+                    fillContentHeight = currentManualSize != null,
+                    minHeight = minHeight,
                 titleBar = {
                     Box {
                         val colorScheme = Win9xTheme.colorScheme
@@ -495,7 +502,8 @@ internal fun InWindowSecondaryWindowHost(
                     }
                 },
                 content = content,
-            )
+                )
+            }
         }
     }
 

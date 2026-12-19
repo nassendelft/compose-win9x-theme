@@ -1,14 +1,11 @@
 package nl.ncaj.theme.win9x.controls
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,10 +17,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -48,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import nl.ncaj.theme.win9x.LocalContentEnabled
 import nl.ncaj.theme.win9x.Win9xTheme
-import nl.ncaj.theme.win9x.win9xBorder
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -319,13 +313,10 @@ private fun DropDownComboBoxImpl(
     onPreviewTextKeyEvent: ((KeyEvent) -> Boolean)?,
     content: @Composable ColumnScope.() -> Unit,
 ) = with(LocalDensity.current) {
-    val colorScheme = Win9xTheme.colorScheme
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var anchorPositionInWindow by remember { mutableStateOf(IntOffset.Zero) }
     val textFocusRequester = remember { FocusRequester() }
     val buttonInteractionSource = remember { MutableInteractionSource() }
-    val isButtonPressed by buttonInteractionSource.collectIsPressedAsState()
-    val borders = innerButtonBorders()
     var lastDismissMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
 
     LaunchedEffect(enabled) {
@@ -375,34 +366,21 @@ private fun DropDownComboBoxImpl(
             interactionSource = interactionSource,
             cursorBrush = cursorBrush,
             trailingCommandButton = {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(16.dp, 21.dp)
-                        .background(colorScheme.buttonFace)
-                        .win9xBorder(if (enabled && isButtonPressed) borders.pressed else borders.normal)
-                        .focusProperties { canFocus = false }
-                        .clickable(
-                            enabled = enabled,
-                            interactionSource = buttonInteractionSource,
-                            indication = null,
-                            onClick = {
-                                textFocusRequester.requestFocus()
-                                val recentlyDismissed = lastDismissMark?.let {
-                                    it.elapsedNow() < PopupDismissReopenGuard
-                                } ?: false
-                                if (!recentlyDismissed) {
-                                    onExpandChange(!expanded)
-                                }
-                            },
-                        ),
-                ) {
-                    EngravedArrowDown(
-                        enabled = enabled,
-                        pressed = isButtonPressed,
-                        contentDescription = "Open drop-down list",
-                    )
-                }
+                DropDownTriggerButton(
+                    enabled = enabled,
+                    onClick = {
+                        textFocusRequester.requestFocus()
+                        val recentlyDismissed = lastDismissMark?.let {
+                            it.elapsedNow() < PopupDismissReopenGuard
+                        } ?: false
+                        if (!recentlyDismissed) {
+                            onExpandChange(!expanded)
+                        }
+                    },
+                    modifier = Modifier.height(21.dp),
+                    interactionSource = buttonInteractionSource,
+                    contentDescription = "Open drop-down list",
+                )
             },
         )
         if (expanded && enabled && containerSize.width > 0) {

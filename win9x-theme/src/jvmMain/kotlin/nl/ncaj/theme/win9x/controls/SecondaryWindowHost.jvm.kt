@@ -655,6 +655,7 @@ internal actual fun SecondaryWindowHost(
         CompositionLocalProvider(
             LocalAwtWindow provides currentDialog,
             LocalMnemonicRegistry provides mnemonicRegistry,
+            LocalSecondaryWindowFillHeight provides (currentManual != null),
         ) {
             if (currentManual != null) {
                 windowChrome(modifier.fillMaxSize(), true)

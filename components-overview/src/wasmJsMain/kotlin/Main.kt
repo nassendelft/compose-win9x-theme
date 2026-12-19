@@ -23,10 +23,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
 import nl.ncaj.compose.resource.ico.IcoImage
+import nl.ncaj.theme.win9x.MdiDemoContainer
+import nl.ncaj.theme.win9x.MdiDemoMenuBar
 import nl.ncaj.theme.win9x.Overview
 import nl.ncaj.theme.win9x.Win9xColorSchemes
 import nl.ncaj.theme.win9x.Win9xPointerSchemes
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.rememberDemoMdiState
 import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
@@ -107,6 +110,7 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
         var showDesktopMessageBox by remember { mutableStateOf(false) }
         var showDesktopPropertySheet by remember { mutableStateOf(false) }
         var showDesktopWizard by remember { mutableStateOf(false) }
+        var showMdiWorkspaceWindow by remember { mutableStateOf(false) }
 
         val hasSecondaryOpen = showAboutDialog ||
             showSecondaryHelpWindow ||
@@ -115,7 +119,8 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
             showDesktopDialogBox ||
             showDesktopMessageBox ||
             showDesktopPropertySheet ||
-            showDesktopWizard
+            showDesktopWizard ||
+            showMdiWorkspaceWindow
 
         Box(
             modifier = Modifier
@@ -265,6 +270,12 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
                                     selected = state.selectedItem == "desktopWizard",
                                     onClick = { showDesktopWizard = true },
                                 )
+                                MenuItemLabel(
+                                    label = "MDI Workspace Window...",
+                                    modifier = Modifier.menuItem("mdiWorkspace"),
+                                    selected = state.selectedItem == "mdiWorkspace",
+                                    onClick = { showMdiWorkspaceWindow = true },
+                                )
                             }
 
                             menu(title = "Scheme", mnemonic = 'S') { state ->
@@ -322,7 +333,11 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
                     } else {
                         null
                     },
-                    content = { Overview() },
+                    content = {
+                        Overview(
+                            onOpenMdiWorkspace = { showMdiWorkspaceWindow = true },
+                        )
+                    },
                 )
 
                 if (mainWindowState.isMinimized) {
@@ -558,6 +573,37 @@ fun main() = ComposeViewport(viewportContainerId = "ComposeTarget") {
                             Text("Dismiss")
                         }
                     }
+                }
+            }
+
+            if (showMdiWorkspaceWindow) {
+                val (mdiState, onNewDocument) = rememberDemoMdiState()
+                val maximizedTitle = mdiState.maximizedChild?.title
+                DesktopWindow(
+                    title = if (maximizedTitle != null) "MDI Workspace - [$maximizedTitle]" else "MDI Workspace",
+                    icon = { IcoImage(Res.ico.directory_open, null) },
+                    onCloseRequested = { showMdiWorkspaceWindow = false },
+                    state = rememberDesktopWindowState(initialSize = DpSize(560.dp, 420.dp)),
+                    menuBar = {
+                        MdiDemoMenuBar(
+                            mdiState = mdiState,
+                            onNewDocument = onNewDocument,
+                            onCloseWorkspace = { showMdiWorkspaceWindow = false },
+                        )
+                    },
+                    statusBar = {
+                        segment(weight = 1f) {
+                            Text(mdiState.activeChild?.title ?: "No active document")
+                        }
+                        segment {
+                            Text("${mdiState.children.size} docs")
+                        }
+                    },
+                ) {
+                    MdiDemoContainer(
+                        mdiState = mdiState,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }

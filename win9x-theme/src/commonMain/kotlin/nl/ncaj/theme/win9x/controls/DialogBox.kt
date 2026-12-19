@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -276,19 +277,23 @@ internal fun DialogBoxBody(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val defaultButtonController = remember { DialogDefaultButtonController() }
+    val fillHeight = LocalSecondaryWindowFillHeight.current
     CompositionLocalProvider(
         LocalDialogDefaultButtonController provides defaultButtonController,
         LocalSelectAllTextOnFocus provides true,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = (if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .padding(Win9xMetrics.dialogMargin),
         ) {
             when (buttonPlacement) {
                 DialogButtonPlacement.Bottom -> {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (fillHeight) {
+                            Modifier.fillMaxWidth().weight(1f)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
                         content = content,
                     )
                     Spacer(Modifier.height(Win9xMetrics.dialogMargin))
@@ -303,7 +308,11 @@ internal fun DialogBoxBody(
 
                 DialogButtonPlacement.Trailing -> {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (fillHeight) {
+                            Modifier.fillMaxWidth().weight(1f)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
                         horizontalArrangement = Arrangement.spacedBy(Win9xMetrics.dialogMargin),
                         verticalAlignment = Alignment.Top,
                     ) {

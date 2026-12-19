@@ -1,5 +1,6 @@
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
@@ -15,10 +16,13 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import nl.ncaj.compose.resource.ico.IcoImage
+import nl.ncaj.theme.win9x.MdiDemoContainer
+import nl.ncaj.theme.win9x.MdiDemoMenuBar
 import nl.ncaj.theme.win9x.Overview
 import nl.ncaj.theme.win9x.Win9xColorSchemes
 import nl.ncaj.theme.win9x.Win9xPointerSchemes
 import nl.ncaj.theme.win9x.Win9xTheme
+import nl.ncaj.theme.win9x.rememberDemoMdiState
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.Button
@@ -93,6 +97,7 @@ fun main() = application {
         var showDesktopMessageBox by remember { mutableStateOf(false) }
         var showDesktopPropertySheet by remember { mutableStateOf(false) }
         var showDesktopWizard by remember { mutableStateOf(false) }
+        var showMdiWorkspaceWindow by remember { mutableStateOf(false) }
 
         Window(
             title = "Win9x theme for Jetpack Compose - Component Overview",
@@ -225,6 +230,12 @@ fun main() = application {
                             selected = state.selectedItem == "desktopWizard",
                             onClick = { showDesktopWizard = true },
                         )
+                        MenuItemLabel(
+                            label = "MDI Workspace Window...",
+                            modifier = Modifier.menuItem("mdiWorkspace"),
+                            selected = state.selectedItem == "mdiWorkspace",
+                            onClick = { showMdiWorkspaceWindow = true },
+                        )
                     }
 
                     menu(title = "Scheme", mnemonic = 'S') { state ->
@@ -282,7 +293,11 @@ fun main() = application {
             } else {
                 null
             },
-            content = { Overview() }
+            content = {
+                Overview(
+                    onOpenMdiWorkspace = { showMdiWorkspaceWindow = true },
+                )
+            }
         )
 
         if (showAboutDialog) {
@@ -484,6 +499,40 @@ fun main() = application {
                         Text("Dismiss")
                     }
                 }
+            }
+        }
+
+        if (showMdiWorkspaceWindow) {
+            val (mdiState, onNewDocument) = rememberDemoMdiState()
+            val maximizedTitle = mdiState.maximizedChild?.title
+            Window(
+                title = if (maximizedTitle != null) "MDI Workspace - [$maximizedTitle]" else "MDI Workspace",
+                icon = { IcoImage(Res.ico.directory_open, null) },
+                onCloseRequested = { showMdiWorkspaceWindow = false },
+                windowState = rememberWindowState(
+                    size = DpSize(560.dp, 420.dp),
+                    position = WindowPosition.Aligned(Alignment.Center),
+                ),
+                menuBar = {
+                    MdiDemoMenuBar(
+                        mdiState = mdiState,
+                        onNewDocument = onNewDocument,
+                        onCloseWorkspace = { showMdiWorkspaceWindow = false },
+                    )
+                },
+                statusBar = {
+                    segment(weight = 1f) {
+                        Text(mdiState.activeChild?.title ?: "No active document")
+                    }
+                    segment {
+                        Text("${mdiState.children.size} docs")
+                    }
+                },
+            ) {
+                MdiDemoContainer(
+                    mdiState = mdiState,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }

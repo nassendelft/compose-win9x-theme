@@ -16,7 +16,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import nl.ncaj.compose.resource.ico.IcoImage
 import nl.ncaj.compose.resource.ico.IcoResource
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
@@ -27,7 +31,8 @@ import nl.ncaj.theme.win9x.vector.Win9xToolbarIcons
 @Composable
 fun Overview(
     modifier: Modifier = Modifier,
-    itemsPerRow: Int = 3
+    itemsPerRow: Int = 3,
+    onOpenMdiWorkspace: (() -> Unit)? = null,
 ) {
     val state = rememberLazyListState()
     val verticalScrollbarAdapter = rememberScrollbarAdapter(state)
@@ -61,6 +66,11 @@ fun Overview(
         @Composable { ExampleItem("PropertySheet") { PropertySheetExample() } },
         @Composable { ExampleItem("Wizard & Help") { WizardAndContextHelpExample() } },
         @Composable { ExampleItem("Mouse Pointers") { MousePointersExample() } },
+        @Composable { ExampleItem("Hyperlink") { HyperlinkExample() } },
+        @Composable { ExampleItem("IP Address") { IpAddressInputExample() } },
+        @Composable { ExampleItem("Month Calendar") { MonthCalendarExample() } },
+        @Composable { ExampleItem("Date & Time") { DateTimePickerExample() } },
+        @Composable { ExampleItem("MDI Container") { MdiContainerExample(onOpenMdiWorkspace) } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -1776,5 +1786,342 @@ private fun MousePointersExample() {
         }
     }
 }
+
+@Composable
+private fun HyperlinkExample() {
+    var clicks by remember { mutableIntStateOf(0) }
+    var visitedUpdate by remember { mutableStateOf(false) }
+    var lastClicked by remember { mutableStateOf("None") }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Hyperlink(
+            text = "Windows Update",
+            visited = visitedUpdate,
+            underline = HyperlinkUnderline.OnHover,
+            onClick = {
+                clicks++
+                visitedUpdate = true
+                lastClicked = "Windows Update"
+            },
+        )
+        Hyperlink(
+            text = "Online Help",
+            mnemonic = 'H',
+            underline = HyperlinkUnderline.Always,
+            onClick = {
+                clicks++
+                lastClicked = "Online Help"
+            },
+        )
+        Hyperlink(
+            text = "Visited Link",
+            visited = true,
+            underline = HyperlinkUnderline.Always,
+            onClick = {
+                clicks++
+                lastClicked = "Visited Link"
+            },
+        )
+        Hyperlink(
+            text = "Disabled Link",
+            enabled = false,
+            onClick = {},
+        )
+        Text("Clicks: $clicks ($lastClicked)", maxLines = 1)
+    }
+}
+
+@Composable
+private fun IpAddressInputExample() {
+    var ip by remember { mutableStateOf(IpAddress(192, 168, 1, 1)) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        IpAddressInput(
+            value = ip,
+            onValueChange = { ip = it },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(
+                onClick = { ip = IpAddress(127, 0, 0, 1) },
+                modifier = Modifier.defaultMinSize(minWidth = 64.dp),
+            ) { Text("Localhost") }
+            Button(
+                onClick = { ip = IpAddress.Blank },
+                modifier = Modifier.defaultMinSize(minWidth = 52.dp),
+            ) { Text("Clear") }
+        }
+        IpAddressInput(
+            value = IpAddress(255, 255, 255, 0),
+            onValueChange = {},
+            enabled = false,
+        )
+        Text("IP: ${ip.toDotDecimalString()}", maxLines = 1)
+    }
+}
+
+@Composable
+private fun MonthCalendarExample() {
+    val win98Launch = remember { Win9xDate(1998, 6, 25) }
+    var selectedDate by remember { mutableStateOf(win98Launch) }
+    val boldDates = remember {
+        setOf(
+            Win9xDate(1998, 6, 1),
+            Win9xDate(1998, 6, 15),
+            Win9xDate(1998, 6, 25),
+        )
+    }
+
+    MonthCalendar(
+        selectedDate = selectedDate,
+        onDateSelect = { selectedDate = it },
+        today = win98Launch,
+        boldDates = boldDates,
+    )
+}
+
+@Composable
+private fun DateTimePickerExample() {
+    val win98Launch = remember { Win9xDate(1998, 6, 25) }
+    var dropDownDate by remember { mutableStateOf(win98Launch) }
+    var upDownDate by remember { mutableStateOf(Win9xDate(1999, 12, 31)) }
+    var dateChecked by remember { mutableStateOf(true) }
+    var time by remember { mutableStateOf(Win9xTime(14, 30, 0)) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DatePicker(
+            date = dropDownDate,
+            onDateChange = { dropDownDate = it },
+            format = DatePickerFormat.Short,
+            today = win98Launch,
+            showWeekNumbers = true,
+        )
+        DatePicker(
+            date = upDownDate,
+            onDateChange = { upDownDate = it },
+            format = DatePickerFormat.Iso,
+            useUpDown = true,
+            showCheckbox = true,
+            checked = dateChecked,
+            onCheckedChange = { dateChecked = it },
+        )
+        TimePicker(
+            time = time,
+            onTimeChange = { time = it },
+            use24Hour = false,
+            showSeconds = true,
+        )
+        Text(
+            text = "${dropDownDate.formatIso()} ${time.format24Hour(showSeconds = false)}",
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+internal fun rememberDemoMdiState(): Pair<MdiState, () -> Unit> {
+    var nextDocId by remember { mutableIntStateOf(4) }
+    val mdiState = rememberMdiState(
+        initialChildren = listOf(
+            MdiChildWindowState(
+                id = 1,
+                title = "Document 1",
+                initialSize = DpSize(220.dp, 140.dp),
+                initialPosition = DpOffset(12.dp, 12.dp),
+            ),
+            MdiChildWindowState(
+                id = 2,
+                title = "Document 2",
+                initialSize = DpSize(220.dp, 140.dp),
+                initialPosition = DpOffset(48.dp, 42.dp),
+            ),
+            MdiChildWindowState(
+                id = 3,
+                title = "Readme.txt",
+                initialSize = DpSize(220.dp, 140.dp),
+                initialPosition = DpOffset(84.dp, 72.dp),
+            ),
+        ),
+    )
+    val openNewDocument: () -> Unit = {
+        val id = nextDocId++
+        val offsetStep = ((id - 1) % 6) * 24
+        mdiState.open(
+            MdiChildWindowState(
+                id = id,
+                title = "Document $id",
+                initialSize = DpSize(220.dp, 140.dp),
+                initialPosition = DpOffset((12 + offsetStep).dp, (12 + offsetStep).dp),
+            ),
+        )
+    }
+    return mdiState to openNewDocument
+}
+
+@Composable
+internal fun MdiDemoMenuBar(
+    mdiState: MdiState,
+    onNewDocument: () -> Unit,
+    onCloseWorkspace: (() -> Unit)? = null,
+) {
+    val menuBarState = rememberMenuBarState()
+    MenuBar(
+        state = menuBarState,
+        mdiState = mdiState,
+    ) {
+        menu(title = "File", mnemonic = 'F') { menuState ->
+            MenuItemLabel(
+                label = "New Document",
+                mnemonic = 'N',
+                shortcut = "Ctrl+N",
+                selected = menuState.selectedItem == "mdi_new",
+                modifier = Modifier.menuItem("mdi_new"),
+                onClick = {
+                    onNewDocument()
+                    menuBarState.closeMenu()
+                },
+            )
+            val activeId = mdiState.activeChildId
+            MenuItemLabel(
+                label = "Close Document",
+                mnemonic = 'C',
+                shortcut = "Ctrl+F4",
+                enabled = activeId != null,
+                selected = menuState.selectedItem == "mdi_close_doc",
+                modifier = Modifier.menuItem("mdi_close_doc", enabled = activeId != null),
+                onClick = {
+                    if (activeId != null) mdiState.close(activeId)
+                    menuBarState.closeMenu()
+                },
+            )
+            if (onCloseWorkspace != null) {
+                MenuItemDivider()
+                MenuItemLabel(
+                    label = "Exit",
+                    mnemonic = 'x',
+                    selected = menuState.selectedItem == "mdi_exit",
+                    modifier = Modifier.menuItem("mdi_exit"),
+                    onClick = {
+                        menuBarState.closeMenu()
+                        onCloseWorkspace()
+                    },
+                )
+            }
+        }
+        menu(title = "Window", mnemonic = 'W') { menuState ->
+            MdiWindowMenuItems(
+                mdiState = mdiState,
+                menuState = menuState,
+                onDismiss = { menuBarState.closeMenu() },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MdiDemoContainer(
+    mdiState: MdiState,
+    modifier: Modifier = Modifier,
+) {
+    val notes = remember {
+        mutableStateMapOf<Any, String>(
+            1 to "Classic Windows 98 MDI child window.\nDrag title bars, resize edges, or maximize to merge into MenuBar.",
+            2 to "Use Window menu to Cascade, Tile Horizontally, Tile Vertically, or Arrange Icons.",
+            3 to "Shortcuts:\n- Ctrl+Tab / Ctrl+F6: Next window\n- Ctrl+F4: Close active window",
+        )
+    }
+
+    MdiContainer(
+        state = mdiState,
+        modifier = modifier,
+    ) { child ->
+        val text = notes[child.id] ?: "Notes for ${child.title}"
+        TextBox(
+            value = text,
+            onValueChange = { notes[child.id] = it },
+            singleLine = false,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun MdiContainerExample(
+    onOpenMdiWorkspace: (() -> Unit)? = null,
+) {
+    var showFallbackMdiWindow by remember { mutableStateOf(false) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Button(
+            onClick = {
+                if (onOpenMdiWorkspace != null) {
+                    onOpenMdiWorkspace()
+                } else {
+                    showFallbackMdiWindow = true
+                }
+            },
+        ) {
+            Text("Open MDI Workspace...")
+        }
+        Text("Cascade, tile, minimize &", maxLines = 1)
+        Text("maximize child windows.", maxLines = 1)
+    }
+
+    if (showFallbackMdiWindow) {
+        val (mdiState, onNewDocument) = rememberDemoMdiState()
+        val maximizedTitle = mdiState.maximizedChild?.title
+        Dialog(
+            onDismissRequest = { showFallbackMdiWindow = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            MnemonicScope(modifier = Modifier.fillMaxSize(0.95f)) {
+                Window(
+                    title = if (maximizedTitle != null) "MDI Workspace - [$maximizedTitle]" else "MDI Workspace",
+                    icon = { IcoImage(Res.ico.directory_open, null) },
+                    modifier = Modifier.fillMaxSize(),
+                    buttons = {
+                        WindowTitleBarButtons(
+                            onCloseClick = { showFallbackMdiWindow = false },
+                            minimizable = false,
+                            maximizable = false,
+                        )
+                    },
+                    menuBar = {
+                        MdiDemoMenuBar(
+                            mdiState = mdiState,
+                            onNewDocument = onNewDocument,
+                            onCloseWorkspace = { showFallbackMdiWindow = false },
+                        )
+                    },
+                    statusBar = {
+                        segment(weight = 1f) {
+                            Text(mdiState.activeChild?.title ?: "No active document")
+                        }
+                        segment {
+                            Text("${mdiState.children.size} docs")
+                        }
+                    },
+                ) {
+                    MdiDemoContainer(
+                        mdiState = mdiState,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
 
 
