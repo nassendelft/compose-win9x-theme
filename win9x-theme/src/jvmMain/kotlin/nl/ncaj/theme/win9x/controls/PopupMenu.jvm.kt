@@ -1,5 +1,6 @@
 package nl.ncaj.theme.win9x.controls
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,7 +26,9 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import nl.ncaj.theme.win9x.ClampedContextMenuPositionProvider
+import nl.ncaj.theme.win9x.Win9xTheme
 import nl.ncaj.theme.win9x.clampPopupPosition
+import nl.ncaj.theme.win9x.win9xPointerHoverIcon
 import java.awt.AWTEvent
 import java.awt.Dialog
 import java.awt.GraphicsEnvironment
@@ -48,12 +51,14 @@ actual fun PopupMenu(
     onDismissRequested: () -> Unit,
     menuState: MenuState,
     onMenuBarNavigate: ((Int) -> Unit)?,
+    anchorAbove: Boolean,
+    leadingBanner: (@Composable () -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     if (GraphicsEnvironment.isHeadless()) {
         val viewportContext = remember(offset) { MenuViewportContext() }
-        val positionProvider = remember(offset, viewportContext) {
-            ClampedContextMenuPositionProvider(offset, viewportContext)
+        val positionProvider = remember(offset, viewportContext, anchorAbove) {
+            ClampedContextMenuPositionProvider(offset, viewportContext, anchorAbove = anchorAbove)
         }
         Popup(
             popupPositionProvider = positionProvider,
@@ -66,6 +71,7 @@ actual fun PopupMenu(
                     onDismissRequested = onDismissRequested,
                     onMenuBarNavigate = onMenuBarNavigate,
                     requestFocusOnAppear = true,
+                    leadingBanner = leadingBanner,
                     content = menu,
                 )
             }
@@ -77,6 +83,7 @@ actual fun PopupMenu(
     val currentOnDismissRequested by rememberUpdatedState(onDismissRequested)
     val currentOnMenuBarNavigate by rememberUpdatedState(onMenuBarNavigate)
     val currentMenuState by rememberUpdatedState(menuState)
+    val currentLeadingBanner by rememberUpdatedState(leadingBanner)
     val currentMenu by rememberUpdatedState(menu)
     val providedWindow = LocalAwtWindow.current
     val owner = remember(providedWindow) {
@@ -169,7 +176,97 @@ actual fun PopupMenu(
         object : WindowFocusListener {
             override fun windowGainedFocus(e: WindowEvent?) = Unit
             override fun windowLostFocus(e: WindowEvent?) {
-                currentOnDismissRequested()
+                val rootDialog = dialogHolder[0]
+                if (rootDialog == null || !isWindowOrOwnedPopupFocused(rootDialog, e?.oppositeWindow)) {
+                    currentOnDismissRequested()
+                }
+            }
+        }
+    }
+
+    val cascadeWindowHost = remember(usableScreenBounds, density, owner) {
+        MenuCascadeWindowHost { submenuKey, screenOriginPx, onMeasuredSize, submenuContent ->
+            var submenuMeasuredSize by remember(submenuKey) { mutableStateOf(IntSize.Zero) }
+            val currentOnMeasuredSize by rememberUpdatedState(onMeasuredSize)
+            val currentSubmenuContent by rememberUpdatedState(submenuContent)
+
+            SwingDialog(
+                visible = true,
+                onPreviewKeyEvent = { event ->
+                    currentMenuState.handleKeyEvent(
+                        event = event,
+                        onDismissRequested = currentOnDismissRequested,
+                        onMenuBarNavigate = currentOnMenuBarNavigate,
+                    )
+                },
+                create = {
+                    val parentDialog = dialogHolder[0] ?: owner
+                    ComposeDialog(
+                        owner = parentDialog,
+                        modalityType = Dialog.ModalityType.MODELESS,
+                        graphicsConfiguration = parentDialog?.graphicsConfiguration,
+                    ).apply {
+                        type = Window.Type.POPUP
+                        configureUndecoratedTransparentSurface()
+                        isAlwaysOnTop = true
+                        focusableWindowState = false
+                        isFocusable = false
+                    }
+                },
+                dispose = { dialog ->
+                    dialog.dispose()
+                },
+                update = { dialog ->
+                    val popupSize = if (submenuMeasuredSize != IntSize.Zero) {
+                        IntSize(
+                            width = (submenuMeasuredSize.width / density.density)
+                                .roundToInt()
+                                .coerceIn(1, usableScreenBounds.width.coerceAtLeast(1)),
+                            height = (submenuMeasuredSize.height / density.density)
+                                .roundToInt()
+                                .coerceIn(1, usableScreenBounds.height.coerceAtLeast(1)),
+                        )
+                    } else {
+                        if (!dialog.isDisplayable) {
+                            dialog.pack()
+                        }
+                        val preferred = dialog.preferredSize
+                        IntSize(
+                            width = preferred.width.coerceIn(1, usableScreenBounds.width.coerceAtLeast(1)),
+                            height = preferred.height.coerceIn(1, usableScreenBounds.height.coerceAtLeast(1)),
+                        )
+                    }
+
+                    val targetX = (screenOriginPx.x / density.density).roundToInt()
+                    val targetY = (screenOriginPx.y / density.density).roundToInt()
+                    val maxX = (usableScreenBounds.right - popupSize.width).coerceAtLeast(usableScreenBounds.left)
+                    val maxY = (usableScreenBounds.bottom - popupSize.height).coerceAtLeast(usableScreenBounds.top)
+                    val clampedPosition = IntOffset(
+                        x = targetX.coerceIn(usableScreenBounds.left, maxX),
+                        y = targetY.coerceIn(usableScreenBounds.top, maxY),
+                    )
+
+                    if (dialog.width != popupSize.width || dialog.height != popupSize.height) {
+                        dialog.setSize(popupSize.width, popupSize.height)
+                        dialog.validate()
+                    }
+                    if (dialog.x != clampedPosition.x || dialog.y != clampedPosition.y) {
+                        dialog.setLocation(clampedPosition.x, clampedPosition.y)
+                    }
+                },
+            ) {
+                val pointerScheme = Win9xTheme.pointerScheme
+                Box(
+                    modifier = Modifier
+                        .win9xPointerHoverIcon(pointerScheme.arrow)
+                        .wrapContentSize(align = Alignment.TopStart, unbounded = true)
+                        .onSizeChanged { size ->
+                            submenuMeasuredSize = size
+                            currentOnMeasuredSize(size)
+                        },
+                ) {
+                    currentSubmenuContent()
+                }
             }
         }
     }
@@ -227,6 +324,7 @@ actual fun PopupMenu(
                     anchor = screenAnchor,
                     popupSize = popupSize,
                     bounds = usableScreenBounds,
+                    anchorAbove = anchorAbove,
                 ).also { origin ->
                     if (measuredContentSize != IntSize.Zero) {
                         anchoredRootOriginAwt = origin
@@ -256,7 +354,10 @@ actual fun PopupMenu(
             }
         },
     ) {
-        CompositionLocalProvider(LocalMenuViewportContext provides viewportContext) {
+        CompositionLocalProvider(
+            LocalMenuViewportContext provides viewportContext,
+            LocalMenuCascadeWindowHost provides cascadeWindowHost,
+        ) {
             Menu(
                 modifier = Modifier
                     .wrapContentSize(align = Alignment.TopStart, unbounded = true)
@@ -265,6 +366,7 @@ actual fun PopupMenu(
                 onDismissRequested = currentOnDismissRequested,
                 onMenuBarNavigate = currentOnMenuBarNavigate,
                 requestFocusOnAppear = true,
+                leadingBanner = currentLeadingBanner,
                 content = currentMenu,
             )
         }

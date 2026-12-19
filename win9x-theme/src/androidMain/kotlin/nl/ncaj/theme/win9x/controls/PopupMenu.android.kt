@@ -14,11 +14,13 @@ actual fun PopupMenu(
     onDismissRequested: () -> Unit,
     menuState: MenuState,
     onMenuBarNavigate: ((Int) -> Unit)?,
+    anchorAbove: Boolean,
+    leadingBanner: (@Composable () -> Unit)?,
     menu: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     val viewportContext = remember(offset) { MenuViewportContext() }
-    val positionProvider = remember(offset, viewportContext) {
-        ClampedContextMenuPositionProvider(offset, viewportContext)
+    val positionProvider = remember(offset, viewportContext, anchorAbove) {
+        ClampedContextMenuPositionProvider(offset, viewportContext, anchorAbove = anchorAbove)
     }
     Popup(
         popupPositionProvider = positionProvider,
@@ -30,6 +32,7 @@ actual fun PopupMenu(
                     onDismissRequested = onDismissRequested,
                     onMenuBarNavigate = onMenuBarNavigate,
                     requestFocusOnAppear = true,
+                    leadingBanner = leadingBanner,
                     content = menu,
                 )
             }

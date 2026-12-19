@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.LayoutScopeMarker
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,8 +69,10 @@ import androidx.compose.ui.modifier.modifierLocalOf
 import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -93,6 +98,7 @@ internal const val CascadeHoverDelayMillis: Long = 400L
 
 internal val LocalMenuDismiss = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val LocalMenuLevelMetrics = compositionLocalOf { MenuLevelMetrics() }
+internal val LocalMenuItemSelected = compositionLocalOf { false }
 internal val ModifierLocalMenuItemRegistration = modifierLocalOf<MenuItemRegistrationHandle?> { null }
 
 /**
@@ -110,6 +116,24 @@ internal class MenuViewportContext(
 }
 
 internal val LocalMenuViewportContext = compositionLocalOf<MenuViewportContext?> { null }
+internal val LocalMenuPanelOffsetInRoot = compositionLocalOf { Offset.Zero }
+
+/**
+ * Optional host provided by desktop [PopupMenu] implementations to render each visible cascading
+ * submenu in its own tightly-fitted native popup window instead of expanding the root popup window
+ * across empty L-shaped dead space.
+ */
+internal fun interface MenuCascadeWindowHost {
+    @Composable
+    fun SubmenuWindow(
+        key: Any,
+        screenOriginPx: IntOffset,
+        onMeasuredSize: (IntSize) -> Unit,
+        content: @Composable () -> Unit,
+    )
+}
+
+internal val LocalMenuCascadeWindowHost = compositionLocalOf<MenuCascadeWindowHost?> { null }
 
 internal class MenuLevelMetrics {
     var maxShortcutWidthPx by mutableIntStateOf(0)
@@ -313,6 +337,9 @@ fun MenuItemCascade(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
     mnemonic: Char? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    leadingIconSize: Dp = 15.dp,
+    verticalPadding: Dp = 3.dp,
     onClick: () -> Unit = {},
 ) {
     val colorScheme = Win9xTheme.colorScheme
@@ -325,8 +352,12 @@ fun MenuItemCascade(
         enabled = enabled,
         mnemonic = mnemonic,
         dismissOnClick = false,
+        leadingIcon = leadingIcon,
+        leadingIconSize = leadingIconSize,
+        verticalPadding = verticalPadding,
         trailingIcon = {
-            if (!enabled && !selected) {
+            val effectiveSelected = LocalMenuItemSelected.current
+            if (!enabled && !effectiveSelected) {
                 Box(contentAlignment = Alignment.Center) {
                     Image(
                         painter = arrowPainter,
@@ -347,7 +378,7 @@ fun MenuItemCascade(
                     contentDescription = null,
                     modifier = Modifier.rotate(-90f),
                     colorFilter = ColorFilter.tint(
-                        if (selected) colorScheme.highlightText else colorScheme.menuText
+                        if (effectiveSelected) colorScheme.highlightText else colorScheme.menuText
                     ),
                 )
             }
@@ -378,12 +409,13 @@ fun MenuItemOptionButton(
         interactionSource = interactionSource,
         leadingIcon = {
             if (checked) {
+                val effectiveSelected = LocalMenuItemSelected.current
                 Image(
                     painter = rememberVectorPainter(Icons.OptionButtonDot),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when {
-                            selected -> Win9xTheme.colorScheme.highlightText
+                            effectiveSelected -> Win9xTheme.colorScheme.highlightText
                             enabled -> Win9xTheme.colorScheme.menuText
                             else -> Win9xTheme.colorScheme.grayText
                         }
@@ -417,12 +449,13 @@ fun MenuItemCheckBox(
         interactionSource = interactionSource,
         leadingIcon = {
             if (checked) {
+                val effectiveSelected = LocalMenuItemSelected.current
                 Image(
                     painter = rememberVectorPainter(Icons.Checkmark),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(
                         when {
-                            selected -> Win9xTheme.colorScheme.highlightText
+                            effectiveSelected -> Win9xTheme.colorScheme.highlightText
                             enabled -> Win9xTheme.colorScheme.menuText
                             else -> Win9xTheme.colorScheme.grayText
                         }
@@ -447,6 +480,8 @@ fun MenuItemLabel(
     shortcut: String? = null,
     dismissOnClick: Boolean = true,
     leadingIcon: @Composable (() -> Unit)? = null,
+    leadingIconSize: Dp = 15.dp,
+    verticalPadding: Dp = 3.dp,
     trailingIcon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -506,67 +541,73 @@ fun MenuItemLabel(
         }
     }
 
+    val effectiveSelected = selected || (currentRegistration?.let { reg ->
+        reg.state.isItemHighlighted(reg.key, reg.cascadeMenuId)
+    } == true)
+
     val textStyle = TextDefaults.style(
         enabled = enabled,
-        selected = selected,
+        selected = effectiveSelected,
     ).let { base ->
         if (isDefault) base.copy(fontWeight = FontWeight.Bold) else base
     }
 
-    Row(
-        modifier = modifier
-            .modifierLocalConsumer {
-                registration = ModifierLocalMenuItemRegistration.current
-            }
-            .focusProperties { canFocus = false }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = activate,
-            )
-            .padding(horizontal = 1.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(15.dp),
-            contentAlignment = Alignment.Center,
-            content = { leadingIcon?.invoke() },
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            enabled = enabled,
-            selected = selected,
-            mnemonic = mnemonic,
-            style = textStyle,
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        val sharedShortcutMinWidth = with(density) { levelMetrics.maxShortcutWidthPx.toDp() }
-        if (shortcut != null || levelMetrics.maxShortcutWidthPx > 0) {
-            Spacer(modifier = Modifier.width(14.dp))
+    CompositionLocalProvider(LocalMenuItemSelected provides effectiveSelected) {
+        Row(
+            modifier = modifier
+                .modifierLocalConsumer {
+                    registration = ModifierLocalMenuItemRegistration.current
+                }
+                .focusProperties { canFocus = false }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = activate,
+                )
+                .padding(horizontal = 1.dp, vertical = verticalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
-                modifier = Modifier.widthIn(min = sharedShortcutMinWidth),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (shortcut != null) {
-                    Text(
-                        text = shortcut,
-                        enabled = enabled,
-                        selected = selected,
-                        style = textStyle,
-                        modifier = Modifier.onPlaced { coords ->
-                            levelMetrics.reportShortcutWidth(coords.size.width)
-                        },
-                    )
+                modifier = Modifier.size(leadingIconSize),
+                contentAlignment = Alignment.Center,
+                content = { leadingIcon?.invoke() },
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                enabled = enabled,
+                selected = effectiveSelected,
+                mnemonic = mnemonic,
+                style = textStyle,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            val sharedShortcutMinWidth = with(density) { levelMetrics.maxShortcutWidthPx.toDp() }
+            if (shortcut != null || levelMetrics.maxShortcutWidthPx > 0) {
+                Spacer(modifier = Modifier.width(14.dp))
+                Box(
+                    modifier = Modifier.widthIn(min = sharedShortcutMinWidth),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (shortcut != null) {
+                        Text(
+                            text = shortcut,
+                            enabled = enabled,
+                            selected = effectiveSelected,
+                            style = textStyle,
+                            modifier = Modifier.onPlaced { coords ->
+                                levelMetrics.reportShortcutWidth(coords.size.width)
+                            },
+                        )
+                    }
                 }
             }
+            Box(
+                modifier = Modifier.size(15.dp),
+                contentAlignment = Alignment.Center,
+                content = { trailingIcon?.invoke() },
+            )
         }
-        Box(
-            modifier = Modifier.size(15.dp),
-            contentAlignment = Alignment.Center,
-            content = { trailingIcon?.invoke() },
-        )
     }
 }
 
@@ -577,19 +618,22 @@ fun MenuItemDivider() {
 
 internal class CascadeMenuItem(
     val key: Any,
-    val content: @Composable MenuScope.() -> Unit,
+    var content: @Composable MenuScope.() -> Unit,
     val depth: Int = 0,
     val parentMenuKey: Any? = null,
     var parentItemKey: Any? = null,
-    var anchorTopPx: Int = 0,
+    anchorTopPx: Int = 0,
     var isVisible: MutableState<Boolean> = mutableStateOf(false),
-)
+) {
+    var anchorTopPx by mutableIntStateOf(anchorTopPx)
+}
 
 class MenuState internal constructor() {
-    internal val cascadeMenus = mutableMapOf<Any, CascadeMenuItem>()
+    internal val cascadeMenus = mutableStateMapOf<Any, CascadeMenuItem>()
     internal val itemsByKey = mutableMapOf<Any, MenuNavItem>()
     internal var coroutineScope: CoroutineScope? = null
     private var pendingCascadeJob: Job? = null
+    private var pendingSelectFirstChildMenuKey: Any? = null
 
     var selectedItem by mutableStateOf<Any?>(null)
         internal set
@@ -630,6 +674,10 @@ class MenuState internal constructor() {
             boundsInMenu = existing?.boundsInMenu ?: Rect.Zero,
             onActivate = onActivate,
         )
+        if (enabled && menuKey != null && pendingSelectFirstChildMenuKey == menuKey && isMenuVisible(menuKey)) {
+            pendingSelectFirstChildMenuKey = null
+            selectedItem = key
+        }
     }
 
     internal fun updateItemBounds(
@@ -684,6 +732,7 @@ class MenuState internal constructor() {
             return
         }
 
+        pendingSelectFirstChildMenuKey = null
         selectedItem = key
         pendingCascadeJob?.cancel()
         pendingCascadeJob = null
@@ -729,17 +778,30 @@ class MenuState internal constructor() {
         val submenu = cascadeMenus[cascadeMenuId] ?: return
         submenu.parentItemKey = parentKey
         submenu.isVisible.value = true
-        selectedItem = if (selectFirstChild) {
-            nextEnabledMenuItemKey(itemsInMenu(cascadeMenuId), currentKey = null, delta = 1) ?: parentKey
+        if (selectFirstChild) {
+            val firstChild = nextEnabledMenuItemKey(itemsInMenu(cascadeMenuId), currentKey = null, delta = 1)
+            if (firstChild != null) {
+                pendingSelectFirstChildMenuKey = null
+                selectedItem = firstChild
+            } else {
+                pendingSelectFirstChildMenuKey = cascadeMenuId
+                selectedItem = parentKey
+            }
         } else {
-            parentKey
+            pendingSelectFirstChildMenuKey = null
+            selectedItem = parentKey
         }
     }
 
     internal fun closeSubmenusFromDepth(minDepth: Int) {
         cascadeMenus.values
             .filter { it.depth >= minDepth && it.isVisible.value }
-            .forEach { it.isVisible.value = false }
+            .forEach {
+                if (pendingSelectFirstChildMenuKey == it.key) {
+                    pendingSelectFirstChildMenuKey = null
+                }
+                it.isVisible.value = false
+            }
     }
 
     internal fun closeDeepestSubmenu(): Boolean {
@@ -749,6 +811,9 @@ class MenuState internal constructor() {
             ?: return false
         pendingCascadeJob?.cancel()
         pendingCascadeJob = null
+        if (pendingSelectFirstChildMenuKey == deepest.key) {
+            pendingSelectFirstChildMenuKey = null
+        }
         deepest.isVisible.value = false
         selectedItem = deepest.parentItemKey
         return true
@@ -926,22 +991,15 @@ class MenuScope internal constructor(
     ) {
         val existing = state.cascadeMenus[key]
         val item = if (existing != null && existing.depth == depth && existing.parentMenuKey == parentMenuKey) {
-            CascadeMenuItem(
-                key = key,
-                content = content,
-                depth = depth,
-                parentMenuKey = parentMenuKey,
-                parentItemKey = existing.parentItemKey,
-                anchorTopPx = existing.anchorTopPx,
-                isVisible = existing.isVisible,
-            )
+            existing.content = content
+            existing
         } else {
             CascadeMenuItem(
                 key = key,
                 content = content,
                 depth = depth,
                 parentMenuKey = parentMenuKey,
-            )
+            ).also { state.cascadeMenus[key] = it }
         }
         cascadeMenus.add(item)
     }
@@ -952,6 +1010,7 @@ class MenuScope internal constructor(
         cascadeMenuId: Any? = null,
     ): Modifier = composed {
         val selected = state.isItemHighlighted(key, cascadeMenuId)
+        val panelOffsetInRoot = LocalMenuPanelOffsetInRoot.current
         val handle = remember(state, key, depth, parentMenuKey, cascadeMenuId) {
             MenuItemRegistrationHandle(state, key, depth, parentMenuKey, cascadeMenuId)
         }
@@ -978,7 +1037,7 @@ class MenuScope internal constructor(
                     depth = depth,
                     menuKey = parentMenuKey,
                     sortTopPx = positionInParent.y,
-                    boundsInMenu = layoutCoordinates.boundsInRoot(),
+                    boundsInMenu = layoutCoordinates.boundsInRoot().translate(panelOffsetInRoot),
                 )
             }
             .onGloballyPositioned { layoutCoordinates ->
@@ -987,7 +1046,7 @@ class MenuScope internal constructor(
                     depth = depth,
                     menuKey = parentMenuKey,
                     sortTopPx = layoutCoordinates.positionInParent().y,
-                    boundsInMenu = layoutCoordinates.boundsInRoot(),
+                    boundsInMenu = layoutCoordinates.boundsInRoot().translate(panelOffsetInRoot),
                 )
             }
             .onHover(enabled) { hovered ->
@@ -1003,6 +1062,7 @@ fun Menu(
     onDismissRequested: (() -> Unit)? = null,
     onMenuBarNavigate: ((Int) -> Unit)? = null,
     requestFocusOnAppear: Boolean = false,
+    leadingBanner: (@Composable () -> Unit)? = null,
     content: @Composable MenuScope.(MenuState) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -1036,6 +1096,11 @@ fun Menu(
 
     val pointerScheme = Win9xTheme.pointerScheme
     val viewportContext = LocalMenuViewportContext.current
+    val cascadeWindowHost = LocalMenuCascadeWindowHost.current
+    val density = LocalDensity.current
+    var rootMeasuredSize by remember(state) { mutableStateOf(IntSize.Zero) }
+    val externalSubmenuSizes = remember(state) { mutableStateMapOf<Any, IntSize>() }
+
     CompositionLocalProvider(LocalMenuDismiss provides currentOnDismiss) {
         Layout(
             modifier = Modifier
@@ -1060,35 +1125,49 @@ fun Menu(
             content = {
                 rootScope.cascadeMenus.clear()
                 key(state) {
-                    MenuContent {
+                    MenuContent(leadingBanner = leadingBanner) {
                         rootScope.content(state)
                     }
                 }
 
-                val pendingSubmenus = ArrayDeque<CascadeMenuItem>()
-                pendingSubmenus.addAll(rootScope.cascadeMenus)
+                if (cascadeWindowHost == null) {
+                    val pendingSubmenus = ArrayDeque<CascadeMenuItem>()
+                    pendingSubmenus.addAll(rootScope.cascadeMenus)
 
-                while (pendingSubmenus.isNotEmpty()) {
-                    val current = pendingSubmenus.removeFirst()
-                    state.cascadeMenus[current.key] = current
+                    while (pendingSubmenus.isNotEmpty()) {
+                        val current = pendingSubmenus.removeFirst()
 
-                    val childScope = MenuScope(
-                        state = state,
-                        depth = current.depth + 1,
-                        parentMenuKey = current.key,
-                    )
-                    key(state, current.key) {
-                        MenuContent(Modifier.layoutId(current.key)) {
-                            current.content(childScope)
+                        val childScope = MenuScope(
+                            state = state,
+                            depth = current.depth + 1,
+                            parentMenuKey = current.key,
+                        )
+                        key(state, current.key) {
+                            MenuContent(Modifier.layoutId(current.key)) {
+                                current.content(childScope)
+                            }
                         }
-                    }
 
-                    pendingSubmenus.addAll(childScope.cascadeMenus)
+                        pendingSubmenus.addAll(childScope.cascadeMenus)
+                    }
                 }
             },
             measurePolicy = { measurables, constraints ->
                 val overlapPx = 4.dp.roundToPx()
                 val rootMenu = measurables.first().measure(constraints)
+                val nextRootSize = IntSize(rootMenu.width, rootMenu.height)
+                if (rootMeasuredSize != nextRootSize) {
+                    rootMeasuredSize = nextRootSize
+                }
+                if (cascadeWindowHost != null) {
+                    if (viewportContext != null && viewportContext.rootOffsetInPopup != IntOffset.Zero) {
+                        viewportContext.rootOffsetInPopup = IntOffset.Zero
+                    }
+                    return@Layout layout(rootMenu.width, rootMenu.height) {
+                        rootMenu.place(0, 0)
+                    }
+                }
+
                 val visibleSubmenus = state.cascadeMenus.values.filter { it.isVisible.value }
                 if (visibleSubmenus.isEmpty()) {
                     if (viewportContext != null && viewportContext.rootOffsetInPopup != IntOffset.Zero) {
@@ -1138,12 +1217,81 @@ fun Menu(
                 }
             },
         )
+
+        if (cascadeWindowHost != null) {
+            val overlapPx = with(density) { 4.dp.roundToPx() }
+            val visibleSubmenus = state.cascadeMenus.values
+                .filter { it.isVisible.value }
+                .sortedBy { it.depth }
+            if (visibleSubmenus.isNotEmpty() && rootMeasuredSize != IntSize.Zero) {
+                val placementInputs = visibleSubmenus.map { submenu ->
+                    val measured = externalSubmenuSizes[submenu.key]
+                    CascadeMenuPlacementInput(
+                        key = submenu.key,
+                        depth = submenu.depth,
+                        parentKey = submenu.parentMenuKey,
+                        anchorTopPx = submenu.anchorTopPx,
+                        width = measured?.width ?: 1,
+                        height = measured?.height ?: 1,
+                    )
+                }
+                val layoutResult = layoutCascadeMenus(
+                    rootWidth = rootMeasuredSize.width,
+                    rootHeight = rootMeasuredSize.height,
+                    submenus = placementInputs,
+                    overlapPx = overlapPx,
+                    viewportBounds = viewportContext?.viewportBounds,
+                    rootOriginInViewport = viewportContext?.rootOriginInViewport ?: IntOffset.Zero,
+                )
+                val rootOrigin = viewportContext?.rootOriginInViewport ?: IntOffset.Zero
+                visibleSubmenus.forEach { submenu ->
+                    val placed = layoutResult.placedSubmenus.firstOrNull { it.key == submenu.key }
+                    val offsetFromRoot = if (placed != null) {
+                        IntOffset(placed.x - layoutResult.rootX, placed.y - layoutResult.rootY)
+                    } else {
+                        IntOffset(rootMeasuredSize.width - overlapPx, submenu.anchorTopPx)
+                    }
+                    val screenOriginPx = rootOrigin + offsetFromRoot
+                    key(state, submenu.key) {
+                        cascadeWindowHost.SubmenuWindow(
+                            key = submenu.key,
+                            screenOriginPx = screenOriginPx,
+                            onMeasuredSize = { size ->
+                                if (externalSubmenuSizes[submenu.key] != size) {
+                                    externalSubmenuSizes[submenu.key] = size
+                                }
+                            },
+                        ) {
+                            val childScope = remember(state, submenu.key, submenu.depth) {
+                                MenuScope(
+                                    state = state,
+                                    depth = submenu.depth + 1,
+                                    parentMenuKey = submenu.key,
+                                )
+                            }
+                            childScope.cascadeMenus.clear()
+                            CompositionLocalProvider(
+                                LocalMenuPanelOffsetInRoot provides Offset(
+                                    offsetFromRoot.x.toFloat(),
+                                    offsetFromRoot.y.toFloat(),
+                                ),
+                            ) {
+                                MenuContent {
+                                    submenu.content(childScope)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun MenuContent(
     modifier: Modifier = Modifier,
+    leadingBanner: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colorScheme = Win9xTheme.colorScheme
@@ -1152,13 +1300,32 @@ private fun MenuContent(
         LocalMenuLevelMetrics provides metrics,
         LocalDefaultTextColor provides colorScheme.menuText,
     ) {
-        Column(
-            modifier = modifier
-                .width(IntrinsicSize.Max)
-                .background(colorScheme.menu)
-                .windowBorder()
-                .padding(Win9xTheme.borderWidthDp),
-            content = content,
-        )
+        if (leadingBanner != null) {
+            Row(
+                modifier = modifier
+                    .height(IntrinsicSize.Min)
+                    .width(IntrinsicSize.Max)
+                    .background(colorScheme.menu)
+                    .windowBorder()
+                    .padding(Win9xTheme.borderWidthDp),
+            ) {
+                Box(modifier = Modifier.fillMaxHeight()) {
+                    leadingBanner()
+                }
+                Column(
+                    modifier = Modifier.width(IntrinsicSize.Max),
+                    content = content,
+                )
+            }
+        } else {
+            Column(
+                modifier = modifier
+                    .width(IntrinsicSize.Max)
+                    .background(colorScheme.menu)
+                    .windowBorder()
+                    .padding(Win9xTheme.borderWidthDp),
+                content = content,
+            )
+        }
     }
 }

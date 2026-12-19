@@ -1,8 +1,10 @@
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPosition
@@ -19,6 +22,7 @@ import nl.ncaj.compose.resource.ico.IcoImage
 import nl.ncaj.theme.win9x.MdiDemoContainer
 import nl.ncaj.theme.win9x.MdiDemoMenuBar
 import nl.ncaj.theme.win9x.Overview
+import nl.ncaj.theme.win9x.ShellDemoContent
 import nl.ncaj.theme.win9x.Win9xColorSchemes
 import nl.ncaj.theme.win9x.Win9xPointerSchemes
 import nl.ncaj.theme.win9x.Win9xSoundSchemes
@@ -49,6 +53,7 @@ import nl.ncaj.theme.win9x.controls.Wizard
 import nl.ncaj.theme.win9x.controls.WizardStep
 import nl.ncaj.theme.win9x.controls.contextHelp
 import nl.ncaj.theme.win9x.controls.rememberContextHelpController
+import nl.ncaj.theme.win9x.vector.Win9xShellIcons
 
 fun main() = application {
     val schemes = remember {
@@ -109,6 +114,7 @@ fun main() = application {
         var showDesktopPropertySheet by remember { mutableStateOf(false) }
         var showDesktopWizard by remember { mutableStateOf(false) }
         var showMdiWorkspaceWindow by remember { mutableStateOf(false) }
+        var showShellDemoWindow by remember { mutableStateOf(false) }
 
         Window(
             title = "Win9x theme for Jetpack Compose - Component Overview",
@@ -247,6 +253,12 @@ fun main() = application {
                             selected = state.selectedItem == "mdiWorkspace",
                             onClick = { showMdiWorkspaceWindow = true },
                         )
+                        MenuItemLabel(
+                            label = "Shell Demo Window...",
+                            modifier = Modifier.menuItem("shellDemo"),
+                            selected = state.selectedItem == "shellDemo",
+                            onClick = { showShellDemoWindow = true },
+                        )
                     }
 
                     menu(title = "Scheme", mnemonic = 'S') { state ->
@@ -320,6 +332,7 @@ fun main() = application {
             content = {
                 Overview(
                     onOpenMdiWorkspace = { showMdiWorkspaceWindow = true },
+                    onOpenShellDemo = { showShellDemoWindow = true },
                 )
             }
         )
@@ -555,6 +568,29 @@ fun main() = application {
             ) {
                 MdiDemoContainer(
                     mdiState = mdiState,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        if (showShellDemoWindow) {
+            Window(
+                title = "Windows 9x Shell Demo (Taskbar & Start Menu)",
+                icon = {
+                    Image(
+                        painter = rememberVectorPainter(Win9xShellIcons.WindowsFlag),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                onCloseRequested = { showShellDemoWindow = false },
+                windowState = rememberWindowState(
+                    size = DpSize(600.dp, 460.dp),
+                    position = WindowPosition.Aligned(Alignment.Center),
+                ),
+            ) {
+                ShellDemoContent(
+                    onCloseRequested = { showShellDemoWindow = false },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

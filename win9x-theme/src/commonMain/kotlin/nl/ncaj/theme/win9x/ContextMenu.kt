@@ -49,12 +49,13 @@ internal fun isContextMenuKeyEvent(event: KeyEvent): Boolean {
 /**
  * Computes a clamped top-left coordinate for a pop-up menu anchored at [anchor] within [bounds]
  * (either a single-window viewport or a display's usable screen bounds).
- * Flips left/up when overflowing the right/bottom edge and clamps within [bounds].
+ * Flips left/up (or down when [anchorAbove] is `true`) when overflowing an edge and clamps within [bounds].
  */
 internal fun clampPopupPosition(
     anchor: IntOffset,
     popupSize: IntSize,
     bounds: IntRect,
+    anchorAbove: Boolean = false,
 ): IntOffset {
     val maxX = (bounds.right - popupSize.width).coerceAtLeast(bounds.left)
     val maxY = (bounds.bottom - popupSize.height).coerceAtLeast(bounds.top)
@@ -64,10 +65,20 @@ internal fun clampPopupPosition(
     } else {
         anchor.x
     }
-    val rawY = if (anchor.y + popupSize.height > bounds.bottom && anchor.y - popupSize.height >= bounds.top) {
-        anchor.y - popupSize.height
+    val rawY = if (anchorAbove) {
+        if (anchor.y - popupSize.height >= bounds.top) {
+            anchor.y - popupSize.height
+        } else if (anchor.y + popupSize.height <= bounds.bottom) {
+            anchor.y
+        } else {
+            anchor.y - popupSize.height
+        }
     } else {
-        anchor.y
+        if (anchor.y + popupSize.height > bounds.bottom && anchor.y - popupSize.height >= bounds.top) {
+            anchor.y - popupSize.height
+        } else {
+            anchor.y
+        }
     }
 
     return IntOffset(
@@ -80,15 +91,18 @@ internal fun clampPopupPosition(
     anchor: IntOffset,
     popupSize: IntSize,
     windowSize: IntSize,
+    anchorAbove: Boolean = false,
 ): IntOffset = clampPopupPosition(
     anchor = anchor,
     popupSize = popupSize,
     bounds = IntRect(IntOffset.Zero, windowSize),
+    anchorAbove = anchorAbove,
 )
 
 internal class ClampedContextMenuPositionProvider(
     private val localOffset: IntOffset,
     private val viewportContext: MenuViewportContext? = null,
+    private val anchorAbove: Boolean = false,
 ) : PopupPositionProvider {
     private var anchoredRootOrigin: IntOffset? = null
 
@@ -104,14 +118,19 @@ internal class ClampedContextMenuPositionProvider(
         )
         val context = viewportContext
         if (context == null) {
-            return clampPopupPosition(anchor, popupContentSize, windowSize)
+            return clampPopupPosition(anchor, popupContentSize, windowSize, anchorAbove = anchorAbove)
         }
 
         val viewportBounds = IntRect(IntOffset.Zero, windowSize)
         if (context.viewportBounds != viewportBounds) {
             context.viewportBounds = viewportBounds
         }
-        val rootOrigin = anchoredRootOrigin ?: clampPopupPosition(anchor, popupContentSize, windowSize).also {
+        val rootOrigin = anchoredRootOrigin ?: clampPopupPosition(
+            anchor = anchor,
+            popupSize = popupContentSize,
+            windowSize = windowSize,
+            anchorAbove = anchorAbove,
+        ).also {
             anchoredRootOrigin = it
         }
         if (context.rootOriginInViewport != rootOrigin) {
@@ -175,7 +194,7 @@ fun Modifier.win9xContextMenu(
                         PointerEventType.Release -> {
                             if (trackingSecondary && !event.buttons.isSecondaryPressed) {
                                 trackingSecondary = false
-                                val change = event.changes.firstOrNull()
+                                val change = event.changes.firstOrNull { !it.isConsumed }
                                 if (change != null && isPositionInBounds(change.position, size)) {
                                     change.consume()
                                     currentOnOpen(

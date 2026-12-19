@@ -267,6 +267,7 @@ fun DesktopWindow(
     resizable: Boolean = style == WindowStyle.Primary,
     showSizeGrip: Boolean = resizable && style != WindowStyle.Palette,
     minSize: DpSize = DpSize(180.dp, 100.dp),
+    onActivate: (() -> Unit)? = null,
     onHelpRequested: (() -> Unit)? = null,
     onKeyEvent: ((KeyEvent) -> Boolean)? = null,
     icon: @Composable (() -> Unit)? = null,
@@ -303,6 +304,7 @@ fun DesktopWindow(
     val focusRequester = remember { FocusRequester() }
     val density = LocalDensity.current
     val currentOnClose by rememberUpdatedState(onCloseRequested)
+    val currentOnActivate by rememberUpdatedState(onActivate)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
 
     val effectiveMaximizable = style == WindowStyle.Primary && maximizable
@@ -646,16 +648,36 @@ fun DesktopWindow(
             LocalMenuBarHostController provides menuBarHostController,
             LocalMnemonicRegistry provides mnemonicRegistry,
         ) {
-            Window(
+            Box(
                 modifier = Modifier
                     .offset(x = currentBounds.x, y = currentBounds.y)
                     .size(width = currentBounds.width, height = currentBounds.height)
-                    .then(modifier)
-                    .focusRequester(focusRequester)
-                    .then(if (keyboardMode != null) Modifier.focusable() else Modifier)
-                    .onPreviewKeyEvent(::handlePreviewKeyEvent)
-                    .onKeyEvent { event -> currentOnKeyEvent?.invoke(event) ?: false }
-                    .then(resizeModifier),
+                    .then(modifier),
+            ) {
+                Window(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (onActivate != null) {
+                                Modifier.pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            if (event.type == PointerEventType.Press) {
+                                                currentOnActivate?.invoke()
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .focusRequester(focusRequester)
+                        .then(if (keyboardMode != null) Modifier.focusable() else Modifier)
+                        .onPreviewKeyEvent(::handlePreviewKeyEvent)
+                        .onKeyEvent { event -> currentOnKeyEvent?.invoke(event) ?: false }
+                        .then(resizeModifier),
                 isActive = isActive,
                 menuBar = menuBar,
                 statusBar = statusBar,
@@ -872,6 +894,7 @@ fun DesktopWindow(
                 },
                 content = content,
             )
+            }
         }
 
         outlineBounds?.let { outline ->

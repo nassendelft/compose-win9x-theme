@@ -1,7 +1,9 @@
 package nl.ncaj.theme.win9x
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
@@ -26,6 +29,7 @@ import nl.ncaj.compose.resource.ico.IcoResource
 import nl.ncaj.theme.win9x.components_overview.generated.resources.Res
 import nl.ncaj.theme.win9x.components_overview.generated.resources.ico
 import nl.ncaj.theme.win9x.controls.*
+import nl.ncaj.theme.win9x.vector.Win9xShellIcons
 import nl.ncaj.theme.win9x.vector.Win9xToolbarIcons
 
 @Composable
@@ -33,6 +37,7 @@ fun Overview(
     modifier: Modifier = Modifier,
     itemsPerRow: Int = 3,
     onOpenMdiWorkspace: (() -> Unit)? = null,
+    onOpenShellDemo: (() -> Unit)? = null,
 ) {
     val state = rememberLazyListState()
     val verticalScrollbarAdapter = rememberScrollbarAdapter(state)
@@ -71,6 +76,7 @@ fun Overview(
         @Composable { ExampleItem("Month Calendar") { MonthCalendarExample() } },
         @Composable { ExampleItem("Date & Time") { DateTimePickerExample() } },
         @Composable { ExampleItem("MDI Container") { MdiContainerExample(onOpenMdiWorkspace) } },
+        @Composable { ExampleItem("Taskbar & Start") { TaskbarAndStartMenuExample(onOpenShellDemo) } },
     ).chunked(itemsPerRow)
 
     val scrollContent: @Composable () -> Unit = {
@@ -2122,6 +2128,571 @@ private fun MdiContainerExample(
         }
     }
 }
+
+@Composable
+private fun TaskbarAndStartMenuExample(
+    onOpenShellDemo: (() -> Unit)? = null,
+) {
+    var lastAction by remember { mutableStateOf("Click Start or launch demo") }
+    var activeTaskId by remember { mutableStateOf<Any?>("demo_1") }
+    var showFallbackShellDialog by remember { mutableStateOf(false) }
+
+    val openShellDemo: () -> Unit = {
+        if (onOpenShellDemo != null) {
+            onOpenShellDemo()
+        } else {
+            showFallbackShellDialog = true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Button(onClick = openShellDemo) {
+                Text("Open Shell Demo...")
+            }
+            Text(lastAction, maxLines = 2)
+        }
+
+        Taskbar(
+            items = listOf(
+                TaskbarItem(
+                    id = "demo_1",
+                    title = "Notepad",
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.Notepad),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    isActive = activeTaskId == "demo_1",
+                    isMinimized = activeTaskId != "demo_1",
+                ),
+            ),
+            onTaskClick = { item ->
+                activeTaskId = if (activeTaskId == item.id) null else item.id
+                lastAction = if (activeTaskId == item.id) "Activated ${item.title}" else "Minimized ${item.title}"
+            },
+            showClock = false,
+            startMenu = { state ->
+                cascadeMenu("mini_programs") {
+                    MenuItemLabel(
+                        label = "Notepad",
+                        leadingIcon = {
+                            Image(
+                                painter = rememberVectorPainter(Win9xShellIcons.Notepad),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        modifier = Modifier.menuItem("mini_notepad"),
+                        selected = state.selectedItem == "mini_notepad",
+                        onClick = {
+                            activeTaskId = "demo_1"
+                            lastAction = "Opened Notepad"
+                        },
+                    )
+                    MenuItemLabel(
+                        label = "Shell Demo...",
+                        leadingIcon = {
+                            Image(
+                                painter = rememberVectorPainter(Win9xShellIcons.Window),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        modifier = Modifier.menuItem("mini_shell"),
+                        selected = state.selectedItem == "mini_shell",
+                        onClick = openShellDemo,
+                    )
+                }
+                StartMenuCascadeItem(
+                    label = "Programs",
+                    mnemonic = 'P',
+                    smallIcon = true,
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.Programs),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    modifier = Modifier.menuItem("mini_programs_item", cascadeMenuId = "mini_programs"),
+                    selected = state.selectedItem == "mini_programs_item",
+                )
+                StartMenuItem(
+                    label = "Help",
+                    mnemonic = 'H',
+                    smallIcon = true,
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.Help),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    modifier = Modifier.menuItem("mini_help"),
+                    selected = state.selectedItem == "mini_help",
+                    onClick = { lastAction = "Start -> Help" },
+                )
+                MenuItemDivider()
+                StartMenuItem(
+                    label = "Shut Down...",
+                    mnemonic = 'u',
+                    smallIcon = true,
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.ShutDown),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    modifier = Modifier.menuItem("mini_shutdown"),
+                    selected = state.selectedItem == "mini_shutdown",
+                    onClick = { lastAction = "Shut Down selected" },
+                )
+            },
+        )
+    }
+
+    if (showFallbackShellDialog) {
+        Dialog(
+            onDismissRequest = { showFallbackShellDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val shellWindowState = rememberDesktopWindowState(
+                initialSize = DpSize(600.dp, 460.dp),
+            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                DesktopWindow(
+                    title = "Windows 9x Shell Demo (Taskbar & Start Menu)",
+                    state = shellWindowState,
+                    isActive = true,
+                    minimizable = false,
+                    maximizable = false,
+                    onCloseRequested = { showFallbackShellDialog = false },
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.WindowsFlag),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                ) {
+                    ShellDemoContent(
+                        onCloseRequested = { showFallbackShellDialog = false },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ShellDemoContent(
+    onCloseRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val taskbarState = rememberTaskbarState()
+    val windowOrder = remember { mutableStateListOf("notepad", "welcome") }
+    var showNotepad by remember { mutableStateOf(true) }
+    var showWelcome by remember { mutableStateOf(true) }
+    var showShutDownConfirm by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    var shellStyleOverride by remember { mutableStateOf<Win9xShellStyle?>(null) }
+    val resolvedShellStyle = shellStyleOverride ?: defaultWin9xShellStyle()
+    val welcomeTitle = "Welcome to Windows ${resolvedShellStyle.defaultBannerVersion}"
+    val notepadState = rememberDesktopWindowState(
+        initialSize = DpSize(280.dp, 190.dp),
+        initialPosition = DpOffset(24.dp, 24.dp),
+    )
+    val welcomeState = rememberDesktopWindowState(
+        initialSize = DpSize(340.dp, 220.dp),
+        initialPosition = DpOffset(96.dp, 64.dp),
+    )
+    var noteText by remember {
+        mutableStateOf("Try clicking taskbar buttons, dragging the Quick Launch gripper or taskbar top edge, or pressing Start / Ctrl+Esc.")
+    }
+
+    fun bringToFront(id: String) {
+        windowOrder.remove(id)
+        windowOrder.add(id)
+    }
+
+    fun isOpen(id: String): Boolean = when (id) {
+        "notepad" -> showNotepad
+        "welcome" -> showWelcome
+        else -> false
+    }
+
+    fun stateFor(id: String): DesktopWindowState? = when (id) {
+        "notepad" -> notepadState
+        "welcome" -> welcomeState
+        else -> null
+    }
+
+    val topVisibleId = windowOrder.lastOrNull { id ->
+        isOpen(id) && stateFor(id)?.isMinimized == false
+    }
+
+    val taskbarItems = buildList {
+        if (showNotepad) {
+            add(
+                TaskbarItem(
+                    id = "notepad",
+                    title = "Untitled - Notepad",
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.Notepad),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    isActive = topVisibleId == "notepad",
+                    isMinimized = notepadState.isMinimized,
+                    isMaximized = notepadState.isMaximized,
+                ),
+            )
+        }
+        if (showWelcome) {
+            add(
+                TaskbarItem(
+                    id = "welcome",
+                    title = welcomeTitle,
+                    icon = {
+                        Image(
+                            painter = rememberVectorPainter(Win9xShellIcons.WindowsFlag),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    isActive = topVisibleId == "welcome",
+                    isMinimized = welcomeState.isMinimized,
+                    isMaximized = welcomeState.isMaximized,
+                ),
+            )
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .win9xStartMenuShortcut { taskbarState.toggleStartMenu() },
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Win9xTheme.colorScheme.desktop),
+        ) {
+            windowOrder.forEach { id ->
+                key(id) {
+                    when (id) {
+                        "notepad" -> if (showNotepad) {
+                            DesktopWindow(
+                                title = "Untitled - Notepad",
+                                state = notepadState,
+                                isActive = topVisibleId == "notepad",
+                                onActivate = { bringToFront("notepad") },
+                                onCloseRequested = { showNotepad = false },
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.Notepad),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            ) {
+                                TextBox(
+                                    value = noteText,
+                                    onValueChange = { noteText = it },
+                                    singleLine = false,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+
+                        "welcome" -> if (showWelcome) {
+                            DesktopWindow(
+                                title = welcomeTitle,
+                                state = welcomeState,
+                                isActive = topVisibleId == "welcome",
+                                onActivate = { bringToFront("welcome") },
+                                onCloseRequested = { showWelcome = false },
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.WindowsFlag),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text("Classic Windows 9x Taskbar & Start Menu preview.")
+                                    Text("Drag the Quick Launch gripper or taskbar top edge to resize, right-click task buttons, or press Ctrl+Esc.")
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OptionButton(
+                                            label = { Text("Auto") },
+                                            selected = shellStyleOverride == null,
+                                            onClick = { shellStyleOverride = null },
+                                        )
+                                        OptionButton(
+                                            label = { Text("Windows 95") },
+                                            selected = shellStyleOverride == Win9xShellStyle.Windows95,
+                                            onClick = { shellStyleOverride = Win9xShellStyle.Windows95 },
+                                        )
+                                        OptionButton(
+                                            label = { Text("Windows 98") },
+                                            selected = shellStyleOverride == Win9xShellStyle.Windows98,
+                                            onClick = { shellStyleOverride = Win9xShellStyle.Windows98 },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showShutDownConfirm) {
+                MessageBox(
+                    title = "Shut Down Windows",
+                    message = "Are you sure you want to close the Shell Demo?",
+                    icon = MessageBoxIcon.Warning,
+                    buttons = MessageBoxButtons.YesNo,
+                    onResult = { result ->
+                        showShutDownConfirm = false
+                        if (result == MessageBoxResult.Yes) {
+                            onCloseRequested()
+                        }
+                    },
+                )
+            }
+        }
+
+                    Taskbar(
+                        state = taskbarState,
+                        items = taskbarItems,
+                        shellStyle = resolvedShellStyle,
+                        onTaskRestore = { item ->
+                            val id = item.id as String
+                            val target = stateFor(id)
+                            if (target != null) {
+                                if (target.isMinimized) {
+                                    target.isMinimized = false
+                                } else if (target.isMaximized && item.isActive) {
+                                    target.isMaximized = false
+                                }
+                                bringToFront(id)
+                            }
+                        },
+                        onTaskMinimize = { item ->
+                            stateFor(item.id as String)?.isMinimized = true
+                        },
+                        onTaskMaximize = { item ->
+                            stateFor(item.id as String)?.let {
+                                it.isMinimized = false
+                                it.isMaximized = true
+                            }
+                            bringToFront(item.id as String)
+                        },
+                        onTaskClose = { item ->
+                            when (item.id) {
+                                "notepad" -> showNotepad = false
+                                "welcome" -> showWelcome = false
+                            }
+                        },
+                        quickLaunch = {
+                            ToolbarButton(
+                                onClick = {
+                                    val anyVisible = (showNotepad && !notepadState.isMinimized) ||
+                                        (showWelcome && !welcomeState.isMinimized)
+                                    if (showNotepad) notepadState.isMinimized = anyVisible
+                                    if (showWelcome) welcomeState.isMinimized = anyVisible
+                                },
+                                tooltip = "Show Desktop",
+                            ) {
+                                ToolbarIcon(Win9xShellIcons.ShowDesktop, contentDescription = "Show Desktop")
+                            }
+                            ToolbarButton(
+                                onClick = {
+                                    showNotepad = true
+                                    notepadState.isMinimized = false
+                                    bringToFront("notepad")
+                                },
+                                tooltip = "Notepad",
+                            ) {
+                                ToolbarIcon(Win9xShellIcons.Notepad, contentDescription = "Notepad")
+                            }
+                        },
+                        trayIcons = {
+                            TooltipBox(tooltip = if (muted) "Volume (Muted)" else "Volume") {
+                                Image(
+                                    painter = rememberVectorPainter(
+                                        if (muted) Win9xShellIcons.VolumeMuted else Win9xShellIcons.Volume,
+                                    ),
+                                    contentDescription = if (muted) "Volume Muted" else "Volume",
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable { muted = !muted },
+                                )
+                            }
+                        },
+                        startMenu = { state ->
+                            cascadeMenu("shell_programs") {
+                                MenuItemLabel(
+                                    label = "Notepad",
+                                    mnemonic = 'N',
+                                    leadingIcon = {
+                                        Image(
+                                            painter = rememberVectorPainter(Win9xShellIcons.Notepad),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.menuItem("shell_notepad"),
+                                    selected = state.selectedItem == "shell_notepad",
+                                    onClick = {
+                                        showNotepad = true
+                                        notepadState.isMinimized = false
+                                        bringToFront("notepad")
+                                    },
+                                )
+                                MenuItemLabel(
+                                    label = welcomeTitle,
+                                    mnemonic = 'W',
+                                    leadingIcon = {
+                                        Image(
+                                            painter = rememberVectorPainter(Win9xShellIcons.WindowsFlag),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.menuItem("shell_welcome"),
+                                    selected = state.selectedItem == "shell_welcome",
+                                    onClick = {
+                                        showWelcome = true
+                                        welcomeState.isMinimized = false
+                                        bringToFront("welcome")
+                                    },
+                                )
+                            }
+                            cascadeMenu("shell_settings") {
+                                val styleOptions = listOf(
+                                    "Auto (Follow Scheme)" to null,
+                                    "Windows 95" to Win9xShellStyle.Windows95,
+                                    "Windows 98" to Win9xShellStyle.Windows98,
+                                )
+                                styleOptions.forEachIndexed { index, (label, style) ->
+                                    val key = "shell_style_$index"
+                                    MenuItemOptionButton(
+                                        label = label,
+                                        modifier = Modifier.menuItem(key),
+                                        selected = state.selectedItem == key,
+                                        checked = shellStyleOverride == style,
+                                        onCheckChanged = { if (it) shellStyleOverride = style },
+                                    )
+                                }
+                            }
+                            StartMenuCascadeItem(
+                                label = "Programs",
+                                mnemonic = 'P',
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.Programs),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                modifier = Modifier.menuItem("shell_programs_item", cascadeMenuId = "shell_programs"),
+                                selected = state.selectedItem == "shell_programs_item",
+                            )
+                            StartMenuCascadeItem(
+                                label = "Shell Style",
+                                mnemonic = 'S',
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.Settings),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                modifier = Modifier.menuItem("shell_settings_item", cascadeMenuId = "shell_settings"),
+                                selected = state.selectedItem == "shell_settings_item",
+                            )
+                            StartMenuItem(
+                                label = "Help",
+                                mnemonic = 'H',
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.Help),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                modifier = Modifier.menuItem("shell_help"),
+                                selected = state.selectedItem == "shell_help",
+                                onClick = {
+                                    showWelcome = true
+                                    welcomeState.isMinimized = false
+                                    bringToFront("welcome")
+                                },
+                            )
+                            MenuItemDivider()
+                            StartMenuItem(
+                                label = "Shut Down...",
+                                mnemonic = 'u',
+                                icon = {
+                                    Image(
+                                        painter = rememberVectorPainter(Win9xShellIcons.ShutDown),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                                modifier = Modifier.menuItem("shell_shutdown"),
+                                selected = state.selectedItem == "shell_shutdown",
+                                onClick = { showShutDownConfirm = true },
+                            )
+                        },
+                        taskbarContextMenu = { state, _ ->
+                            MenuItemLabel(
+                                label = "Minimize All Windows",
+                                mnemonic = 'M',
+                                modifier = Modifier.menuItem("shell_min_all"),
+                                selected = state.selectedItem == "shell_min_all",
+                                onClick = {
+                                    if (showNotepad) notepadState.isMinimized = true
+                                    if (showWelcome) welcomeState.isMinimized = true
+                                },
+                            )
+                            MenuItemLabel(
+                                label = "Restore All Windows",
+                                mnemonic = 'R',
+                                modifier = Modifier.menuItem("shell_restore_all"),
+                                selected = state.selectedItem == "shell_restore_all",
+                                onClick = {
+                                    if (showNotepad) notepadState.isMinimized = false
+                                    if (showWelcome) welcomeState.isMinimized = false
+                                },
+                            )
+                        },
+                    )
+    }
+}
+
 
 
 

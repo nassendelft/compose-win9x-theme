@@ -65,3 +65,74 @@ internal inline fun win9xIcon(
     viewportHeight = size.height,
     autoMirror = autoMirror
 ).block().build()
+
+private data class PixelRun(val x0: Int, val y: Int, val x1: Int)
+
+/**
+ * Builds a crisp integer-aligned pixel-art [ImageVector] from an ASCII pixel grid.
+ *
+ * Transparent pixels use `.` or space (` `). Contiguous horizontal runs of the same palette color
+ * are merged into integer-coordinate rectangles grouped by color so icons render sharply at
+ * classic 16x16 sizes without fractional-coordinate blur.
+ */
+internal fun win9xPixelIcon(
+    name: String,
+    rows: List<String>,
+    palette: Map<Char, Color>,
+    autoMirror: Boolean = false,
+): ImageVector {
+    val height = rows.size
+    require(height > 0) { "Pixel icon '$name' must have at least one row" }
+    val width = rows.first().length
+    require(width > 0) { "Pixel icon '$name' must have non-empty rows" }
+    rows.forEachIndexed { index, row ->
+        require(row.length == width) {
+            "Pixel icon '$name' row $index has length ${row.length}, expected $width"
+        }
+    }
+
+    val runsByColor = LinkedHashMap<Color, MutableList<PixelRun>>()
+    for (y in 0 until height) {
+        val row = rows[y]
+        var x = 0
+        while (x < width) {
+            val ch = row[x]
+            if (ch == '.' || ch == ' ') {
+                x++
+                continue
+            }
+            val color = requireNotNull(palette[ch]) {
+                "Pixel icon '$name' contains unknown color key '$ch' at ($x, $y)"
+            }
+            var endX = x + 1
+            while (endX < width && row[endX] == ch) {
+                endX++
+            }
+            runsByColor.getOrPut(color) { mutableListOf() }.add(PixelRun(x, y, endX))
+            x = endX
+        }
+    }
+
+    return win9xIcon(
+        name = name,
+        autoMirror = autoMirror,
+        size = Size(width.toFloat(), height.toFloat()),
+    ) {
+        runsByColor.forEach { (color, runs) ->
+            win9xPath(color = color) {
+                runs.forEach { run ->
+                    val left = run.x0.toFloat()
+                    val top = run.y.toFloat()
+                    val right = run.x1.toFloat()
+                    val bottom = (run.y + 1).toFloat()
+                    moveTo(left, top)
+                    lineTo(right, top)
+                    lineTo(right, bottom)
+                    lineTo(left, bottom)
+                    close()
+                }
+            }
+        }
+        this
+    }
+}

@@ -10,5 +10,7 @@ expect fun PopupMenu(
     onDismissRequested: () -> Unit,
     menuState: MenuState = remember { MenuState() },
     onMenuBarNavigate: ((Int) -> Unit)? = null,
+    anchorAbove: Boolean = false,
+    leadingBanner: (@Composable () -> Unit)? = null,
     menu: @Composable MenuScope.(MenuState) -> Unit = {},
 )
