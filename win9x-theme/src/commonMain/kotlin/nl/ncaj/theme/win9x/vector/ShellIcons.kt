@@ -361,4 +361,96 @@ object Win9xShellIcons {
             "................",
         )
     }
+
+    /** Classic Win9x My Computer icon: beige CRT monitor on a horizontal desktop PC chassis. */
+    val MyComputer: ImageVector by lazy {
+        pixelIcon(
+            "Win9xShell.MyComputer",
+            "..DDDDDDDDDDDD..",
+            ".DWWWWWWWWWWWWK.",
+            ".DWSDDDDDDDDSDK.",
+            ".DWSDQCTTTTTWDK.",
+            ".DWSDQTTTTTTWDK.",
+            ".DWSDQTTTTTTWDK.",
+            ".DWSDQTTTTQTWDK.",
+            ".DWSDWWWWWWWSDK.",
+            ".DWSSSSSSSSSHDK.",
+            "..KKKKKKKKKKKK..",
+            ".DDDDDDDDDDDDDD.",
+            "DWWWWWWWWWWWWWWK",
+            "DWSSKKKKKSSSHSDK",
+            "DWSSDDDDDSSSDSDK",
+            "DSSSSSSSSSSSSSSK",
+            ".KKKKKKKKKKKKKK.",
+        )
+    }
+
+    /** Classic Win9x Recycle Bin wastebasket with green recycling emblem. */
+    val RecycleBin: ImageVector by lazy {
+        pixelIcon(
+            "Win9xShell.RecycleBin",
+            "....DD..DDD.....",
+            "...DWWDDWWWK....",
+            "..DDDDDDDDDDDD..",
+            ".DWWWWWWWWWWWWK.",
+            ".DSSSSSSSSSSSSK.",
+            "..DWSWSSSSWSSK..",
+            "..DWSWFVVFWSSK..",
+            "..DWSSVWWVSSSK..",
+            "..DWSSVWWVSSSK..",
+            "..DWSWFVVFWSSK..",
+            "...DWSWSSWSSK...",
+            "...DWSSSSSSSK...",
+            "...DWSWSSWSSK...",
+            "...DSSSSSSSSK...",
+            "....KKKKKKKK....",
+            "................",
+        )
+    }
+
+    /** Classic Win9x dog-eared text document sheet with ruled lines. */
+    val TextDocument: ImageVector by lazy {
+        pixelIcon(
+            "Win9xShell.TextDocument",
+            "..DDDDDDDDD.....",
+            "..DWWWWWWWDD....",
+            "..DWWWWWWWDWK...",
+            "..DWWDDDDWWDDK..",
+            "..DWWWWWWWDDDK..",
+            "..DWWDDDDDDWWK..",
+            "..DWWWWWWWWWWK..",
+            "..DWWDDDDDDWWK..",
+            "..DWWWWWWWWWWK..",
+            "..DWWDDDDWWWWK..",
+            "..DWWWWWWWWWWK..",
+            "..DWWDDDDDDWWK..",
+            "..DWWWWWWWWWWK..",
+            "..DSSSSSSSSSSK..",
+            "..KKKKKKKKKKKK..",
+            "................",
+        )
+    }
+
+    /** Classic Win9x Display Properties CRT monitor displaying a miniature desktop window. */
+    val DisplayProperties: ImageVector by lazy {
+        pixelIcon(
+            "Win9xShell.DisplayProperties",
+            "................",
+            "..DDDDDDDDDDDD..",
+            ".DWWWWWWWWWWWWK.",
+            ".DWSDDDDDDDDSDK.",
+            ".DWSDQTTTTTTWDK.",
+            ".DWSDQTNNNNTWDK.",
+            ".DWSDQTWWWWTWDK.",
+            ".DWSDQTWYYWTWDK.",
+            ".DWSDQTTTTTTWDK.",
+            ".DWSDWWWWWWWSDK.",
+            ".DWSSSSSSSSSHDK.",
+            "..KKKKDDDDKKKK..",
+            "....DWWSSDDK....",
+            "..DDWWWWWWWWDD..",
+            ".DSSSSSSDDDSSLK.",
+            ".KKKKKKKKKKKKKK.",
+        )
+    }
 }

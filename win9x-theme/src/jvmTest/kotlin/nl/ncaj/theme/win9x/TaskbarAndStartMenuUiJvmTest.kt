@@ -39,15 +39,23 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import nl.ncaj.theme.win9x.controls.CascadeHoverDelayMillis
 import nl.ncaj.theme.win9x.controls.DesktopWindow
 import nl.ncaj.theme.win9x.controls.LocalMenuCascadeWindowHost
 import nl.ncaj.theme.win9x.controls.LocalMenuItemSelected
+import nl.ncaj.theme.win9x.controls.LocalMenuViewportContext
 import nl.ncaj.theme.win9x.controls.Menu
 import nl.ncaj.theme.win9x.controls.MenuCascadeWindowHost
+import nl.ncaj.theme.win9x.controls.MenuItemCascade
 import nl.ncaj.theme.win9x.controls.MenuItemLabel
 import nl.ncaj.theme.win9x.controls.MenuState
+import nl.ncaj.theme.win9x.controls.MenuViewportContext
+import nl.ncaj.theme.win9x.controls.StartMenuBanner
 import nl.ncaj.theme.win9x.controls.StartMenuCascadeItem
 import nl.ncaj.theme.win9x.controls.StartMenuItem
 import nl.ncaj.theme.win9x.controls.Taskbar
@@ -641,5 +649,175 @@ class TaskbarAndStartMenuUiJvmTest {
         onNodeWithText("Shell Demo...").performClick()
         waitForIdle()
         assertEquals("Shell Demo...", activatedLabel)
+    }
+
+    @Test
+    fun inlineStartMenuWithoutCascadeWindowHostOpensNestedCascades() = runComposeUiTest {
+        val menuState = MenuState()
+        var activatedLabel: String? = null
+
+        setContent {
+            Win9xTheme {
+                Box(modifier = Modifier.size(640.dp, 360.dp)) {
+                    Menu(
+                        state = menuState,
+                        requestFocusOnAppear = true,
+                        leadingBanner = { StartMenuBanner(style = Win9xShellStyle.Windows98) },
+                    ) { state ->
+                        cascadeMenu("programs") {
+                            cascadeMenu("accessories") {
+                                MenuItemLabel(
+                                    label = "Notepad",
+                                    modifier = Modifier.menuItem("acc_notepad"),
+                                    selected = state.selectedItem == "acc_notepad",
+                                    onClick = { activatedLabel = "Notepad" },
+                                )
+                            }
+                            MenuItemCascade(
+                                label = "Accessories",
+                                modifier = Modifier.menuItem("prog_accessories", cascadeMenuId = "accessories"),
+                                selected = state.selectedItem == "prog_accessories",
+                            )
+                            MenuItemLabel(
+                                label = "Overview",
+                                modifier = Modifier.menuItem("prog_overview"),
+                                selected = state.selectedItem == "prog_overview",
+                                onClick = { activatedLabel = "Overview" },
+                            )
+                        }
+                        StartMenuCascadeItem(
+                            label = "Programs",
+                            modifier = Modifier.menuItem("start_programs", cascadeMenuId = "programs"),
+                            selected = state.selectedItem == "start_programs",
+                        )
+                        StartMenuItem(
+                            label = "Help",
+                            modifier = Modifier.menuItem("start_help"),
+                            selected = state.selectedItem == "start_help",
+                            onClick = { activatedLabel = "Help" },
+                        )
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        // Click "Programs" to open level-1 cascade inline (WasmJS / Android path)
+        onNodeWithText("Programs").performClick()
+        waitForIdle()
+        onNodeWithText("Accessories").assertIsDisplayed()
+        onNodeWithText("Overview").assertIsDisplayed()
+
+        // Click "Accessories" to open level-2 nested cascade inline
+        onNodeWithText("Accessories").performClick()
+        waitForIdle()
+        onNodeWithText("Notepad").assertIsDisplayed()
+
+        // Click leaf item in level-2 cascade
+        onNodeWithText("Notepad").performClick()
+        waitForIdle()
+        assertEquals("Notepad", activatedLabel)
+    }
+
+    @Test
+    fun popupStartMenuWithoutCascadeWindowHostCascadesOnHoverAndSwitchesSiblings() = runComposeUiTest {
+        var menuOpen by mutableStateOf(true)
+        var activatedLabel: String? = null
+
+        setContent {
+            Win9xTheme {
+                Column(modifier = Modifier.size(640.dp, 360.dp)) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.size(60.dp, 24.dp)) {
+                        if (menuOpen) {
+                            val viewportContext = remember { MenuViewportContext() }
+                            val positionProvider = remember(viewportContext) {
+                                ClampedContextMenuPositionProvider(
+                                    localOffset = IntOffset.Zero,
+                                    viewportContext = viewportContext,
+                                    anchorAbove = true,
+                                )
+                            }
+                            Popup(
+                                popupPositionProvider = positionProvider,
+                                onDismissRequest = { menuOpen = false },
+                                properties = PopupProperties(
+                                    focusable = true,
+                                    usePlatformDefaultWidth = false,
+                                ),
+                            ) {
+                                CompositionLocalProvider(LocalMenuViewportContext provides viewportContext) {
+                                    Menu(
+                                        onDismissRequested = { menuOpen = false },
+                                        requestFocusOnAppear = true,
+                                        leadingBanner = { StartMenuBanner(style = Win9xShellStyle.Windows98) },
+                                    ) { state ->
+                                        cascadeMenu("programs") {
+                                            cascadeMenu("accessories") {
+                                                MenuItemLabel(
+                                                    label = "Notepad",
+                                                    modifier = Modifier.menuItem("acc_notepad"),
+                                                    selected = state.selectedItem == "acc_notepad",
+                                                    onClick = { activatedLabel = "Notepad" },
+                                                )
+                                            }
+                                            MenuItemCascade(
+                                                label = "Accessories",
+                                                modifier = Modifier.menuItem("prog_accessories", cascadeMenuId = "accessories"),
+                                                selected = state.selectedItem == "prog_accessories",
+                                            )
+                                        }
+                                        cascadeMenu("settings") {
+                                            MenuItemLabel(
+                                                label = "Display Properties...",
+                                                modifier = Modifier.menuItem("settings_display"),
+                                                selected = state.selectedItem == "settings_display",
+                                                onClick = { activatedLabel = "Display Properties..." },
+                                            )
+                                        }
+                                        StartMenuCascadeItem(
+                                            label = "Programs",
+                                            modifier = Modifier.menuItem("start_programs", cascadeMenuId = "programs"),
+                                            selected = state.selectedItem == "start_programs",
+                                        )
+                                        StartMenuCascadeItem(
+                                            label = "Settings",
+                                            modifier = Modifier.menuItem("start_settings", cascadeMenuId = "settings"),
+                                            selected = state.selectedItem == "start_settings",
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        // Hover Programs and advance past cascade hover delay
+        onNodeWithText("Programs").performMouseInput { enter(center) }
+        mainClock.advanceTimeBy(CascadeHoverDelayMillis + 50L)
+        waitForIdle()
+        onNodeWithText("Accessories").assertIsDisplayed()
+
+        // Hover Accessories to open nested level-2 cascade
+        onNodeWithText("Accessories").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(CascadeHoverDelayMillis + 50L)
+        waitForIdle()
+        onNodeWithText("Notepad").assertIsDisplayed()
+
+        // Switch hover to sibling "Settings" and verify Programs/Accessories close and Settings opens
+        onNodeWithText("Settings").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(CascadeHoverDelayMillis + 50L)
+        waitForIdle()
+        onNodeWithText("Display Properties...").assertIsDisplayed()
+        onNodeWithText("Notepad").assertDoesNotExist()
+
+        // Activate item in Settings cascade and verify popup dismisses
+        onNodeWithText("Display Properties...").performClick()
+        waitForIdle()
+        assertEquals("Display Properties...", activatedLabel)
+        assertFalse(menuOpen)
     }
 }

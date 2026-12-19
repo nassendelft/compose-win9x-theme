@@ -983,25 +983,21 @@ class MenuScope internal constructor(
     private val depth: Int = 0,
     private val parentMenuKey: Any? = null,
 ) {
-    internal val cascadeMenus = mutableListOf<CascadeMenuItem>()
-
     fun cascadeMenu(
         key: Any,
         content: @Composable MenuScope.() -> Unit,
     ) {
         val existing = state.cascadeMenus[key]
-        val item = if (existing != null && existing.depth == depth && existing.parentMenuKey == parentMenuKey) {
+        if (existing != null && existing.depth == depth && existing.parentMenuKey == parentMenuKey) {
             existing.content = content
-            existing
         } else {
-            CascadeMenuItem(
+            state.cascadeMenus[key] = CascadeMenuItem(
                 key = key,
                 content = content,
                 depth = depth,
                 parentMenuKey = parentMenuKey,
-            ).also { state.cascadeMenus[key] = it }
+            )
         }
-        cascadeMenus.add(item)
     }
 
     fun Modifier.menuItem(
@@ -1123,7 +1119,6 @@ fun Menu(
                     )
                 },
             content = {
-                rootScope.cascadeMenus.clear()
                 key(state) {
                     MenuContent(leadingBanner = leadingBanner) {
                         rootScope.content(state)
@@ -1131,24 +1126,23 @@ fun Menu(
                 }
 
                 if (cascadeWindowHost == null) {
-                    val pendingSubmenus = ArrayDeque<CascadeMenuItem>()
-                    pendingSubmenus.addAll(rootScope.cascadeMenus)
+                    val visibleSubmenus = state.cascadeMenus.values
+                        .filter { it.isVisible.value }
+                        .sortedBy { it.depth }
 
-                    while (pendingSubmenus.isNotEmpty()) {
-                        val current = pendingSubmenus.removeFirst()
-
-                        val childScope = MenuScope(
-                            state = state,
-                            depth = current.depth + 1,
-                            parentMenuKey = current.key,
-                        )
+                    visibleSubmenus.forEach { current ->
                         key(state, current.key) {
+                            val childScope = remember(state, current.key, current.depth) {
+                                MenuScope(
+                                    state = state,
+                                    depth = current.depth + 1,
+                                    parentMenuKey = current.key,
+                                )
+                            }
                             MenuContent(Modifier.layoutId(current.key)) {
                                 current.content(childScope)
                             }
                         }
-
-                        pendingSubmenus.addAll(childScope.cascadeMenus)
                     }
                 }
             },
@@ -1269,7 +1263,6 @@ fun Menu(
                                     parentMenuKey = submenu.key,
                                 )
                             }
-                            childScope.cascadeMenus.clear()
                             CompositionLocalProvider(
                                 LocalMenuPanelOffsetInRoot provides Offset(
                                     offsetFromRoot.x.toFloat(),

@@ -1,9 +1,11 @@
 package nl.ncaj.theme.win9x
 
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.ui.unit.Constraints
 import nl.ncaj.theme.win9x.controls.SliderTickPlacement
 import nl.ncaj.theme.win9x.controls.applySliderKeyDelta
 import nl.ncaj.theme.win9x.controls.isSliderEndTick
+import nl.ncaj.theme.win9x.controls.resolveGroupingContentConstraints
 import nl.ncaj.theme.win9x.controls.resolveSliderThumbShape
 import nl.ncaj.theme.win9x.controls.resolveSliderTickStartPx
 import nl.ncaj.theme.win9x.controls.resolveSliderVisualState
@@ -129,5 +131,29 @@ class SliderAndGroupingTest {
         assertFalse(shouldShowGroupingLabel(""))
         assertFalse(shouldShowGroupingLabel("   "))
         assertTrue(shouldShowGroupingLabel("Options"))
+    }
+
+    @Test
+    fun groupingContentConstraintsWrapWhenBoundedWithoutFixedMinHeight() {
+        val wrapped = resolveGroupingContentConstraints(
+            constraints = Constraints(minWidth = 300, maxWidth = 300, minHeight = 0, maxHeight = 800),
+            halfTextHeight = 7,
+        )
+        assertEquals(0, wrapped.minHeight)
+        assertEquals(793, wrapped.maxHeight)
+
+        val fixed = resolveGroupingContentConstraints(
+            constraints = Constraints.fixed(width = 200, height = 160),
+            halfTextHeight = 7,
+        )
+        assertEquals(153, fixed.minHeight)
+        assertEquals(153, fixed.maxHeight)
+
+        val unbounded = resolveGroupingContentConstraints(
+            constraints = Constraints(minWidth = 0, maxWidth = 400, minHeight = 0, maxHeight = Constraints.Infinity),
+            halfTextHeight = 7,
+        )
+        assertEquals(0, unbounded.minHeight)
+        assertEquals(Constraints.Infinity, unbounded.maxHeight)
     }
 }

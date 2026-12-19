@@ -232,6 +232,10 @@ class TaskbarAndStartMenuTest {
             Win9xShellIcons.VolumeMuted,
             Win9xShellIcons.Window,
             Win9xShellIcons.Notepad,
+            Win9xShellIcons.MyComputer,
+            Win9xShellIcons.RecycleBin,
+            Win9xShellIcons.TextDocument,
+            Win9xShellIcons.DisplayProperties,
         )
         icons.forEach { icon ->
             assertEquals(16.dp, icon.defaultWidth, "${icon.name} defaultWidth")

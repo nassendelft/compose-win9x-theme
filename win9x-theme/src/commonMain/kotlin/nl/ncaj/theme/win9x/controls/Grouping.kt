@@ -31,6 +31,22 @@ import kotlin.math.max
 
 internal fun shouldShowGroupingLabel(label: String?): Boolean = !label.isNullOrBlank()
 
+internal fun resolveGroupingContentConstraints(
+    constraints: Constraints,
+    halfTextHeight: Int,
+): Constraints {
+    val maxHeight = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight - halfTextHeight).coerceAtLeast(0)
+    } else {
+        Constraints.Infinity
+    }
+    val minHeight = (constraints.minHeight - halfTextHeight).coerceIn(0, maxHeight)
+    return constraints.copy(
+        minHeight = minHeight,
+        maxHeight = maxHeight,
+    )
+}
+
 @Composable
 fun Grouping(
     modifier: Modifier = Modifier,
@@ -126,19 +142,9 @@ fun Grouping(
                 val halfTextSize = textPlaceable.height / 2
                 textSize = IntSize(textPlaceable.width, textPlaceable.height)
 
-                val maxHeight = if (constraints.hasBoundedHeight) {
-                    (constraints.maxHeight - halfTextSize).coerceAtLeast(0)
-                } else {
-                    Constraints.Infinity
-                }
-                val minHeight = if (constraints.hasBoundedHeight) {
-                    maxHeight
-                } else {
-                    constraints.minHeight
-                }
-                val contentConstraints = constraints.copy(
-                    minHeight = minHeight,
-                    maxHeight = maxHeight,
+                val contentConstraints = resolveGroupingContentConstraints(
+                    constraints = constraints,
+                    halfTextHeight = halfTextSize,
                 )
                 val contentPlaceable = measurables[1].measure(contentConstraints)
 
